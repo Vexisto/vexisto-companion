@@ -865,7 +865,7 @@ class App:
         menu.insert_separator(3)
         options["menu"] = self.menu = menu
         options.pack(side="right", padx=2)
-        self.fader = ttk.Scale(bar, from_=0.3, to=1.0, variable=self.alpha, length=40, command=lambda _: self.apply_alpha())
+        self.fader = ttk.Button(bar, width=5, command=self.opacity)  # shows the value, opens a wide slider
         self.fader.pack(side="right", padx=4)
         self.tabs = ttk.Frame(bar)
         self.tabs.pack(side="left")
@@ -1382,6 +1382,8 @@ class App:
         {"Draft": self.show, "Deck": self.deck, "Mulligan": self.mulligan, "Missing": self.gone, "Tracker": self.tracker}[name]()
 
     def collapse(self, small, by_hand=False):
+        if getattr(self, "fade", None):
+            self.fade.withdraw()
         if small == self.collapsed:
             return
         self.collapsed, self.by_hand = small, by_hand and small
@@ -1420,7 +1422,40 @@ class App:
                 self.draw_slim()
         self.toggle.config(text="+" if small else "\u2013")
 
+    def opacity(self):
+        """Small window under the percentage with a slider wide enough to use."""
+        if not getattr(self, "fade", None):
+            self.fade = tk.Toplevel(self.root)
+            self.fade.withdraw()
+            self.fade.overrideredirect(True)
+            self.fade.attributes("-topmost", True)
+            box = ttk.Frame(self.fade, padding=8, relief="solid", borderwidth=1)
+            box.pack()
+            ttk.Label(box, text="Opacity").pack(side="left", padx=(0, 8))
+            ttk.Scale(box, from_=0.3, to=1.0, variable=self.alpha, length=220, command=lambda _: self.apply_alpha()).pack(side="left")
+            self.fade_value = ttk.Label(box, width=5, anchor="e", text=f"{round(self.alpha.get() * 100)}%")
+            self.fade_value.pack(side="left")
+            self.root.bind_all("<Button-1>", self.fade_away, add="+")
+            self.fade.bind("<Escape>", lambda _: self.fade.withdraw())
+        if self.fade.winfo_ismapped():
+            return self.fade.withdraw()
+        self.fade.update_idletasks()
+        x = self.fader.winfo_rootx() + self.fader.winfo_width() - self.fade.winfo_reqwidth()
+        self.fade.geometry(f"+{x}+{self.fader.winfo_rooty() + self.fader.winfo_height() + 2}")
+        self.fade.deiconify()
+        self.fade.lift()
+
+    def fade_away(self, event):
+        """A click anywhere else in the program closes the opacity slider."""
+        if str(event.widget) != str(self.fader) and not str(event.widget).startswith(str(self.fade)):
+            self.fade.withdraw()
+
     def apply_alpha(self):
+        text = f"{round(self.alpha.get() * 100)}%"
+        self.fader.config(text=text)
+        if getattr(self, "fade", None):
+            self.fade_value.config(text=text)
+            self.fade.attributes("-alpha", max(self.alpha.get(), 0.8))
         self.root.attributes("-alpha", self.alpha.get())
         for window in (self.slim_window, *(p.window for p in self.panels.values())):
             window.attributes("-alpha", self.alpha.get())

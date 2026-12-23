@@ -1,6 +1,6 @@
 {
- "build": 1,
- "notes": "First public version",
+ "build": 2,
+ "notes": "Opacity: percentage button with a wide slider",
  "files": {
   "Start overlay.bat": "9046c369f31dfc6e26d41c39cf6aa9a54dc4322f0d31760cf09cfba25f71037e",
   "advisor.py": "1f96cea34313205c80ee3bf5480d82c6c6ec94e0c6386632f14f65337b15760d",
@@ -8,8 +8,8 @@
   "images.py": "0457b56f230987a9a0d06577a81f6d261eccbc2f49af878e583a2ec902bb8d24",
   "mulligan.py": "359d9ca72cdb521e85aa5c088e8d63bdc17067603b9c1ab46e535f94fb04fd2e",
   "onscreen.py": "28f87545dfd3175c94a2d282983293a216c98dc7e37e10562e8f7faa380a15a9",
-  "overlay.pyw": "75bbe64482081a07d22ce24a2c05f7f0a44c535dcc6a4c2bcee13a1d66ad1c60",
-  "selfupdate.py": "017bf5e92c7dd126d49cf7e62396b4c58957d06579c3776069b5f2d43a01dc9f",
+  "overlay.pyw": "48df14dfc57b8d68f0ed789eb5549c50be9ba0bf9bc5cb4ef487049a141c85a8",
+  "selfupdate.py": "540eb95d1c74f11d3c4aa9d674cd616513692ee4f59680daa36ffcc3c64ea3e3",
   "updater.py": "0fb5061263ebe59ff1936e6d3652b4cc2f7f59d8412f5ce21a5730180c0db3c2",
   "winstart.py": "5e9d17de93a2758cb9c893e87014272f09beb761a6d6d94b1aeb5510425c0c6a"
  }
