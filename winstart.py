@@ -3,8 +3,9 @@ import ctypes, os, sys, zlib
 from ctypes import wintypes
 HERE = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
 SHOW = os.path.join(HERE, "show.flag")  # left by a second start: the running overlay shows itself
-RUN, ENTRY = r"Software\Microsoft\Windows\CurrentVersion\Run", "Vexisto Companion"
-OLD_ENTRY = "ALC overlay"  # the name up to build 3
+FROZEN = getattr(sys, "frozen", False)  # the installed program: its own startup entry, so a script copy keeps its own
+RUN, ENTRY = r"Software\Microsoft\Windows\CurrentVersion\Run", "Vexisto Companion (app)" if FROZEN else "Vexisto Companion"
+OLD_ENTRY = None if FROZEN else "ALC overlay"  # the name up to build 3
 WINDOWS = sys.platform == "win32"
 
 class Entry(ctypes.Structure):
@@ -46,7 +47,7 @@ def set_startup(on):
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN) as key:
         if on:
             winreg.SetValueEx(key, ENTRY, 0, winreg.REG_SZ, command())
-        for name in (OLD_ENTRY,) if on else (ENTRY, OLD_ENTRY):
+        for name in filter(None, (OLD_ENTRY,) if on else (ENTRY, OLD_ENTRY)):
             try:
                 winreg.DeleteValue(key, name)
             except FileNotFoundError:

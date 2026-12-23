@@ -25,8 +25,12 @@ def color_of(name, files):
             return "".join("WUBRG"[int(v) - 1] for v in re.findall(r"[1-5]", str(row[0] or ""))) or "C"
     return ""
 
+def dataset(code):
+    """Name of a set in 17Lands file names: FRA, but Cube_-_Powered."""
+    return "_".join(word.capitalize() for word in code.split("_")) if code.startswith("cube") else code.upper()
+
 def url(kind, code, event):
-    return f"{BASE}/{kind}_data/{kind}_data_public.{code.upper()}.{event}.csv.gz"
+    return f"{BASE}/{kind}_data/{kind}_data_public.{dataset(code)}.{event}.csv.gz"
 
 def find(code):
     """(event name, publication time) of the newest Premier Draft dataset, or None if there is none yet."""

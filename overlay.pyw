@@ -1,7 +1,7 @@
 """Vexisto Companion: reads MTG Arena's Player.log and ranks the current pack with pod and 17lands data."""
 import argparse, csv, ctypes, glob, json, os, re, sqlite3, sys, threading, time, zlib, tkinter as tk
 from tkinter import font as tkfont, ttk, filedialog, messagebox, simpledialog
-import advisor, arena_art, collections, images, mulligan, multiprocessing, queue, random, shutil, traceback, updater, winstart, onscreen, selfupdate, userguide
+import advisor, arena_art, collections, images, mulligan, multiprocessing, queue, random, shutil, traceback, updater, winstart, onscreen, selfupdate, userguide, tray
 
 HERE = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
 LOG = os.path.expandvars(r"%USERPROFILE%\AppData\LocalLow\Wizards Of The Coast\MTGA\Player.log")
@@ -122,8 +122,20 @@ front = lambda name: re.sub(r"[^\w]", "", name.split(" // ")[0].lower())  # matc
 num = lambda v: float(v) if v not in (None, "") else None
 
 # Pick, deck and mulligan advice only in these Arena events; anything else (or unknown) is tournament mode
-ALLOWED = re.compile(r"(QuickDraft|PremierDraft|TradDraft|PickTwoDraft|PickTwoTradDraft)_")
+ALLOWED = re.compile(r"(?!.*[Cc][Uu][Bb][Ee])(QuickDraft|PremierDraft|TradDraft|PickTwoDraft|PickTwoTradDraft)_")  # anything else may be a tournament; a cube is never advised
+CUBE = "cube_-_powered"  # the only cube 17Lands data is taken for, so far
+
+def set_of(event):
+    """Code of the set an event is drafted with, as in the names of the data files; empty if the name does not say."""
+    if "cube" in event.lower():
+        return CUBE
+    found = re.match(r"[A-Za-z]+Draft_([A-Za-z0-9]+)_", event)
+    return found.group(1).lower() if found else ""
 BLOCKED = "Tournament mode: no pick, deck or mulligan advice."
+NO_CUBE = "Cube: too many strategies and synergies for reliable advice, so pick, deck and mulligan advice is off. The 17Lands numbers stay."
+
+def why_blocked(event):
+    return NO_CUBE if "cube" in event.lower() else BLOCKED
 
 def read_rows(code):
     """Card table from the CSV, or from a newer weekly workbook (sheet 'cards') if openpyxl is installed."""
@@ -164,7 +176,7 @@ def installed_dir(log):
 
 class Cards:
     def __init__(self, db_dirs):
-        self.places = {}
+        self.places, self.focus = {}, ""  # focus: set of the draft on screen, its numbers come first
         self.load_sets()
         files = [f for d in db_dirs for f in glob.glob(os.path.join(glob.escape(d), "Raw_CardDatabase_*.mtga"))]
         self.files, self.cache, self.kinds, self.details = sorted(files, key=os.path.getmtime, reverse=True), {}, {}, {}
@@ -260,7 +272,7 @@ class Cards:
             gih, pick, copies = num(d.get("gih_wr")), num(d.get("pod_pick") or d.get("l17_pick")), num(d.get("copies"))
             # a land's win rate is mostly that of its deck: value it by how early it is taken
             trust = 0.4 * copies / (copies + 10) if d.get("pod_pick") and copies else 0.25  # few copies in the pods: trust them less
-            code = next((c for c, data in self.sets.items() if front(name) in data), "")
+            code = next((c for c in self.by_focus() if front(name) in self.sets[c]), "")
             self.details[grp] = {"name": name, "worth": advisor.worth(gih, pick, 1.0 if self.kind(grp) == "Land" else trust, self.line), "kind": self.kind(grp), "value": value, "pips": pips,
                                  "types": set(types.split(",")),
                                  "gih": num(d.get("gih_wr")), "pod": num(d.get("pod_pick") or d.get("l17_pick")),
@@ -288,10 +300,18 @@ class Cards:
                     break
         return self.places[grp]
 
+    def by_focus(self):
+        """Set codes: the one being looked at, then the ordinary sets, then the cubes (their cards also belong to other sets)."""
+        return sorted(self.sets, key=lambda c: (c != self.focus, c.startswith("cube"), c))
+
+    def look_at(self, code):
+        if code != self.focus:
+            self.focus, self.details = code, {}  # what was worked out with the numbers of another set
+
     def stats(self, name):
-        for data in self.sets.values():
-            if front(name) in data:
-                return data[front(name)]
+        for code in self.by_focus():
+            if front(name) in self.sets[code]:
+                return self.sets[code][front(name)]
         return {}
 
 def missing(record, event):
@@ -323,6 +343,7 @@ class LogReader:
         self.scene, self.before = "", ""  # the screen Arena is on, as written in the log, and the one before
         self.saved_deck = []  # main deck as Arena saved it last time (button Done)
         self.draft_id, self.pack, self.pack_no, self.pick_no = "", [], 0, 0
+        self.done = False  # the live draft is over: its pool stays for the deck and the games, but no pack is coming
         self.match = mulligan.MatchReader()
         self.picks, self.pool = {}, []  # picks keyed by (pack, pick), so reading a line twice is harmless
 
@@ -331,7 +352,7 @@ class LogReader:
         return not self.scene or "Draft" in self.scene and "Queue" not in self.scene
 
     def start(self, draft_id):
-        self.draft_id = draft_id
+        self.draft_id, self.done = draft_id, False
         record = self.history.setdefault(draft_id, {"event": self.event, "when": self.stamp, "picks": {}, "packs": {}})
         record["event"] = self.event if draft_id == "unknown" else record["event"] or self.event
         self.picks = record["picks"]
@@ -414,6 +435,8 @@ class LogReader:
             self.event = opened.pop()
         if "DraftCompleteDraft" in s:
             self.event = ""  # a later draft must announce its own event
+            self.done = bool(self.draft_id)
+            return self.parse(s) or self.done
         return self.parse(s)
 
     def parse(self, s):
@@ -427,7 +450,7 @@ class LogReader:
             m = re.search(r'"EventName":\s*"([^"]+)"', s)
             self.event = m.group(1) if m else ""
             if "Draft" in self.event:  # joining something else leaves a paused draft as it is
-                self.draft_id, self.picks, self.pool, self.pack = "", {}, [], []
+                self.draft_id, self.picks, self.pool, self.pack, self.done = "", {}, [], [], False
                 return True
             return False
         if "MakePick" in s or re.search(r"BotDraft_?DraftPick", s):
@@ -438,6 +461,8 @@ class LogReader:
             key = (val("Pack") or val("PackNumber") + 1, val("Pick") or val("PickNumber") + 1) if '"Pick' in s else (0, len(self.picks))
             self.picks[key] = picked
             self.refresh_pool()
+            last = self.history.get(self.draft_id, {}).get("packs", {}).get(key)
+            self.done = bool(last) and key[0] >= 3 and len(last) <= len(picked)  # the last cards of the third pack
             self.pack = []
             return True
         for key, pack_key, pick_key, base in (("PackCards", "SelfPack", "SelfPick", 0),
@@ -716,6 +741,8 @@ class App:
         self.releases, self.release, self.offered = queue.Queue(), None, 0
         self.next_check, self.picked = time.time() + 5, 0
         self.follow = tk.BooleanVar(value=saved.get("follow_arena", False))
+        self.trace, self.traced = getattr(args, "trace", None), None
+        self.welcomed = saved.get("welcomed", False)  # the guide was offered once
         self.arena, self.looked = winstart.arena_running(), time.time()
         self.collapsed, self.by_hand, self.full_height = False, False, saved.get("height", 500)
         self.anchors, self.corner, self.moving = saved.get("anchors", {}), None, None  # where each one-line window was left; Arena seen last; window being dragged
@@ -771,6 +798,14 @@ class App:
             for widget in (head, title):
                 self.draggable(widget, self.pages[name], lambda _, n=name: self.settle(n))
                 widget.bind("<Double-Button-1>", lambda _, n=name: self.shrink(n, n not in self.small))
+        self.covers = {name: ttk.Frame(self.pages[name]) for name in TABS}
+        for name, cover in self.covers.items():
+            note = ttk.Frame(cover)
+            note.place(relx=0.5, rely=0.4, anchor="center")
+            ttk.Label(note, text="Arena is closed", font=self.fonts["ui bold"]).pack(pady=(0, 6))
+            ttk.Label(note, text="Past drafts: choose one in the list above." if name == "Draft" else "Past drafts: choose one in the Draft tab.").pack()
+            if name == "Draft":
+                ttk.Label(note, text="The list keeps 30 drafts at most: the newest made while this program was installed, plus those still in Arena's log.", foreground="#9a9da3", justify="center", wraplength=int(300 * self.scale)).pack(pady=(8, 0))
         self.build_draft(self.pages["Draft"])
         row, self.build_no, self.build_buttons = ttk.Frame(self.pages["Deck"]), 0, []
         self.pie_on = tk.BooleanVar(value=saved.get("pie", False))  # off until asked: not everybody likes a chart
@@ -798,9 +833,13 @@ class App:
         self.switch_view()
         self.place(saved)
         root.protocol("WM_DELETE_WINDOW", self.leave)
+        self.tray = None
+        if winstart.FROZEN and sys.platform == "win32" or os.environ.get("VEXISTO_TRAY"):
+            self.tray = tray.Tray(os.path.join(os.path.dirname(os.path.abspath(__file__)), "alc.ico"), APP_NAME)
+            self.tray_job = root.after(200, self.tray_events)
         self.apply_alpha()
         self.list_drafts()
-        self.choose(0 if self.log.pack or not self.drafts else 1)
+        self.choose(0 if self.log.pack or not self.drafts or self.arena is False else 1)  # Arena closed: Live, which shows nothing of the last session
         self.resize()
         self.open("Draft")
         root.update_idletasks()
@@ -821,6 +860,8 @@ class App:
             self.hide()  # started with Windows: wait in the taskbar until Arena opens
         elif self.problems():
             root.after(800, self.check_setup)
+        if not self.welcomed and not self.away():
+            root.after(1500, self.welcome)
         if self.follow.get():
             self.startup(True)  # the folder or Python may have moved
 
@@ -921,7 +962,7 @@ class App:
             widget.bind("<Double-Button-1>", lambda _: self.collapse(False))
 
     def build_draft(self, page):
-        nav = ttk.Frame(page)
+        nav = self.draft_nav = ttk.Frame(page)
         nav.pack(fill="x", padx=4)
         ttk.Button(nav, text="Advice", width=7, command=self.advise).pack(side="right")
         ttk.Checkbutton(nav, text="Slim", style="Toolbutton", variable=self.slim, command=self.set_slim).pack(side="right", padx=(0, 6))
@@ -1145,7 +1186,7 @@ class App:
         self.root.bind("<Configure>", self.resized, add="+")
         self.fit(self.root)
         self.dockable(self.root)
-        self.root.bind("<Map>", lambda e: self.show_windows(True) if e.widget is self.root and self.root.state() != "iconic" else None, add="+")  # clicked in the taskbar
+        self.root.bind("<Map>", lambda e: self.show_windows(True) if e.widget is self.root and not self.away() else None, add="+")  # clicked in the taskbar
 
     def separate(self, name):
         """Tab into its own window, where it was last time, or back into the main window."""
@@ -1168,7 +1209,7 @@ class App:
             tk.Wm.geometry(page, f"{int(w * self.scale)}x{int(h * self.scale)}+{x}+{y}")
             tk.Wm.protocol(page, "WM_DELETE_WINDOW", lambda: (self.apart[name].set(False), self.separate(name)))
             self.apply_alpha()
-            self.show_windows(self.root.state() != "iconic")
+            self.show_windows(not self.away())
             self.fill(name)
             self.fit(page)
             if name not in self.docked:
@@ -1416,6 +1457,26 @@ class App:
             self.collapse(False)
         self.fill(name)
 
+    def leave_trace(self):
+        if self.trace:
+            now = {"arena": self.arena, "covered": bool(self.covers["Draft"].place_info()), "past draft": bool(self.chosen), "window": self.root.state(), "tray": bool(self.tray and self.tray.shown)}
+            if now != self.traced:
+                self.traced = now
+                with open(self.trace, "a", encoding="utf-8") as f:
+                    f.write(time.strftime("%H:%M:%S ") + json.dumps(now) + "\n")
+
+    def closed_cover(self):
+        """With Arena closed the log still holds the last session: Live shows nothing of it, in any tab or separate window. A past draft chosen in the Draft tab is shown as usual."""
+        hide = self.arena is False and not self.chosen
+        for name, cover in self.covers.items():
+            above = self.draft_nav if name == "Draft" else self.heads[name]  # the draft list stays in reach
+            top = above.winfo_y() + above.winfo_height() if hide and above.winfo_ismapped() else 0
+            if not hide:
+                cover.place_forget()
+            elif cover.place_info().get("y") != str(top) or not cover.winfo_ismapped():
+                cover.place(x=0, y=top, relwidth=1, relheight=1, height=-top)
+                cover.lift()
+
     def fill(self, name):
         """Fresh content for one tab, wherever it is."""
         if name == "Tracker":
@@ -1518,6 +1579,7 @@ class App:
         self.chosen = self.drafts[position - 1] if position > 0 else None
         self.picker.current(position)
         self.index = 0
+        self.closed_cover()
         self.redraw()
         if self.showing("Missing"):
             self.gone()
@@ -1547,7 +1609,7 @@ class App:
     def waiting(self):
         """Between two packs of the live draft: the key of the last pack, which stays on screen until the next one comes."""
         packs = self.log.history.get(self.log.draft_id, {}).get("packs", {})
-        return None if self.chosen or self.log.pack or not self.log.pool or not packs else max(packs)
+        return None if self.chosen or self.log.pack or self.log.done or not self.log.pool or not packs else max(packs)
 
     def blocked(self):
         """True when the draft on screen is not one of the allowed events."""
@@ -1556,6 +1618,7 @@ class App:
 
     def show(self):
         pack, pack_no, pick_no, pool, taken = self.view()
+        self.cards.look_at(set_of(self.log.history.get(self.chosen or self.log.draft_id, {}).get("event") or self.log.event))
         off = bool(pack or pool) and self.blocked()  # tournament mode: stats only
         rows, lead = evaluate(self.cards, pack, pick_no, pool)
         for r in rows:
@@ -1563,10 +1626,10 @@ class App:
         self.row_grp = {}
         if off:
             lead, self.advised = "", ()
-            self.hint.config(text=BLOCKED)
+            self.hint.config(text=why_blocked(self.log.history.get(self.chosen or self.log.draft_id, {}).get("event") or self.log.event))
             for r in rows:
                 r["mine"], r["note"] = False, "few" if "few" in r["note"].split() else ""
-        elif self.hint.cget("text") == BLOCKED:
+        elif self.hint.cget("text") in (BLOCKED, NO_CUBE):
             self.hint.config(text="")
         key, usual = self.sort.get(), "pod" if self.cards.has_pods() else "l17"
         key = usual if key == "pod" else key
@@ -1597,7 +1660,8 @@ class App:
         elif not os.path.exists(self.log.path):
             text = "Player.log not found"
         elif not rows:
-            text = (f"Waiting for the next pack ({len(pool)} picks so far)" if pool
+            text = (f"Draft finished ({len(pool)} picks): the deck is in the Deck suggestion tab. To see the picks again, choose the draft in the list above." if pool and self.log.done and not self.chosen
+                    else f"Waiting for the next pack ({len(pool)} picks so far)" if pool
                     else "Waiting for a pack (enable Detailed Logs in Arena, then restart Arena)")
         else:
             text = (f"Waiting for the next pack ({len(self.log.pool)} picks so far). Last one: " if self.waiting() else "") + f"Pack {pack_no} pick {pick_no} | " + (f"{len(pool)} picks" if off else f"your colors: {lead or '-'} ({len(pool)} picks)")
@@ -1681,11 +1745,11 @@ class App:
             self.slim_drawn = None
             return
         deck = self.building()
-        mode = "deck" if deck else "track" if self.slim.get() and self.track_on.get() and self.root.state() != "iconic" and not self.no_match() else "pack"
+        mode = "deck" if deck else "track" if self.slim.get() and self.track_on.get() and not self.away() and not self.no_match() else "pack"
         if mode != self.list_mode:  # another list, another place
             self.list_mode, self.slim_drawn = mode, None
             self.slim_window.withdraw()
-        self.draw_foe(self.slim.get() and self.root.state() != "iconic" and not self.no_match())
+        self.draw_foe(self.slim.get() and not self.away() and not self.no_match())
         if mode == "track":
             self.plates.show(False)
             self.why_hidden = "game being played"
@@ -1714,7 +1778,7 @@ class App:
             lines.append((value if value is not None else 0, text, r["card"], r["col"], back, fore))
         place = onscreen.arena_window()
         live = not self.chosen and bool(self.log.pack) and self.log.drafting()
-        over = bool(self.slim.get() and self.plates_on.get() and live and place and self.root.state() != "iconic")
+        over = bool(self.slim.get() and self.plates_on.get() and live and place and not self.away())
         if over:
             self.recognise(place, (pack_no, pick_no), len(rows))
             self.plates.draw(place, self.labels, self.bottom, self.fixes.get("bottom" if self.bottom else "right"))
@@ -1724,7 +1788,7 @@ class App:
         self.plates.show(over and place[4])
         self.why_hidden = ("shown" if over and place[4] else "Slim view is off" if not self.slim.get() else "switched off in the menu" if not self.plates_on.get() else "no pack in a live draft"
                            if not live else "Arena's window not found" if not place else "another window covers Arena" if over else "overlay reduced to an icon")
-        on = self.slim.get() and self.root.state() != "iconic" and bool(self.chosen and rows and not place or not self.chosen and self.log.draft_id and self.log.drafting() and (rows or self.log.scene))
+        on = self.slim.get() and not self.away() and bool(self.chosen and rows and not place or not self.chosen and self.log.draft_id and self.log.drafting() and (rows or self.log.scene))
         if not on:
             self.slim_window.withdraw()
             self.slim_drawn = None
@@ -1756,7 +1820,7 @@ class App:
         """Arena shows the deck builder for the draft just made (not for a constructed deck)."""
         log = self.log
         return bool(self.slim.get() and self.deck_on.get() and self.chosen in (None, log.draft_id) and log.scene == "DeckBuilder" and log.before in ("Draft", "EventLanding")
-                    and len(log.pool) >= 23 and not self.blocked() and self.root.state() != "iconic")
+                    and len(log.pool) >= 23 and not self.blocked() and not self.away())
 
     def draw_track(self):
         """The library during a game: a thin list, or one line with cards and lands left."""
@@ -2110,7 +2174,7 @@ class App:
         self.deck_text.delete("1.0", "end")
         pool, chosen = self.full_pool(), {}
         if pool and self.blocked():
-            self.deck_text.insert("1.0", BLOCKED)
+            self.deck_text.insert("1.0", why_blocked(self.log.history.get(self.chosen or self.log.draft_id, {}).get("event") or self.log.event))
             self.deck_gallery.show([])
             self.draw_pie([], 0)
             return
@@ -2285,6 +2349,13 @@ class App:
         messagebox.showinfo(APP_NAME, "\n".join(([f"Personal copy for {COPY}", ""] if COPY else []) + (self.problems() or ["Arena and its log: OK."]) + [f"Program build: {selfupdate.BUILD}", f"Data folder: {DATA}", f"Numbers on the cards: {getattr(self, 'why_hidden', 'Slim view is off')}", ""] + dates
                                                      + ([self.news] if self.news else [])), parent=self.root)
 
+    def welcome(self):
+        """Once, the first time the program is opened: offers the guide."""
+        self.welcomed = True
+        if messagebox.askyesno(APP_NAME, "Welcome to Vexisto Companion!\n\nOpen the guide now? It explains everything, in Italian and in English."
+                               "\n\nYou find it again whenever you want: gear menu > How to use.", parent=self.root):
+            self.how_to()
+
     def how_to(self):
         try:
             userguide.show(DATA, COPY)
@@ -2294,8 +2365,6 @@ class App:
     def program_update(self):
         """Asks the public repository for a newer program and installs it after a yes."""
         say = lambda kind, text: getattr(messagebox, kind)(APP_NAME, text, parent=self.root)
-        if getattr(sys, "frozen", False):
-            return say("showinfo", "This is a built exe: it cannot update itself. Download the new version and build it again.")
         try:
             found = selfupdate.check()
         except Exception as error:
@@ -2306,7 +2375,7 @@ class App:
 
     def watch_program(self):
         """Offers a newer program once per build, never during a game or a draft; a no lasts until the next start."""
-        if not self.autocheck.get() or getattr(sys, "frozen", False):
+        if not self.autocheck.get():
             return
         if time.time() >= self.next_check:
             self.next_check = time.time() + 3 * 3600
@@ -2325,6 +2394,9 @@ class App:
         try:
             if not say("askyesno", f"Build {build} is available (you have {selfupdate.BUILD}).\n\n{notes}\n\nInstall it now? Settings, drafts and card data stay as they are."):
                 return
+            if selfupdate.FROZEN:
+                selfupdate.run_setup(files)
+                return self.close()
             selfupdate.install(files, HERE, os.path.join(DATA, "previous version"))
         except Exception as error:  # no network, nothing published yet, read-only folder: nothing was changed
             return say("showwarning", f"Update not done, nothing was changed.\n{error}")
@@ -2336,8 +2408,7 @@ class App:
         if self.updating:
             return
         self.updating, self.asked = True, asked
-        found = re.match(r"[A-Za-z]+Draft_([A-Za-z0-9]+)_", self.log.event)
-        codes = sorted({"fra", "trk"} | set(self.cards.sets) | ({found.group(1).lower()} if found else set()))
+        codes = sorted({"fra", "trk"} | set(self.cards.sets) | {set_of(self.log.event)} - {""})
 
         self.tried |= set(codes)
         self.answers = multiprocessing.Queue()
@@ -2402,13 +2473,15 @@ class App:
         else:
             text = "No match seen yet: start a game (Detailed Logs on) and the opening hand appears here."
             if self.log.match.event and not ALLOWED.match(self.log.match.event):
-                text = BLOCKED
+                text = why_blocked(self.log.match.event)
         self.mull_text.delete("1.0", "end")
         self.mull_text.insert("1.0", text)
 
     def tick(self):
         try:
             self.follow_arena()
+            self.closed_cover()
+            self.leave_trace()
             for window in (self.root, self.slim_window, self.plates.window, *(p.window for p in self.panels.values()), *(self.pages[n] for n in TABS if self.apart[n].get())):
                 onscreen.keep_on_top(window)
             self.plates.styles()
@@ -2430,8 +2503,7 @@ class App:
                     self.collapse(match.playing)
                 elif match.playing:  # game under way: follow the library; a window reduced to one line stays so
                     self.open("Tracker", self.collapsed)
-            found = re.match(r"[A-Za-z]+Draft_([A-Za-z0-9]+)_", self.log.event)
-            if found and found.group(1).lower() not in self.tried and self.autoupdate.get():  # drafting a set never seen before
+            if set_of(self.log.event) not in self.tried | {""} and self.autoupdate.get():  # drafting a set never seen before
                 self.update_data()
             if changed:
                 save_history(self.log.history)
@@ -2474,7 +2546,7 @@ class App:
         for name in TABS:
             if self.apart[name].get():
                 self.note_place(name)
-        data = {"pictures": self.pictures.get(), "widths": {k: round(v) for k, v in self.widths.items()}, "size": self.size.get(),
+        data = {"welcomed": self.welcomed, "pictures": self.pictures.get(), "widths": {k: round(v) for k, v in self.widths.items()}, "size": self.size.get(),
                 "apart": [n for n in TABS if self.apart[n].get()], "places": {k: list(v) for k, v in self.places.items()}, "x": x, "y": y, "height": height, "alpha": round(self.alpha.get(), 2),
                 "order": self.sort.get(), "compact": self.compact.get(), "shrink": self.auto.get(), "mtga": self.folder, "autoupdate": self.autoupdate.get(), "autocheck": self.autocheck.get(), "real_cards": self.real.get(), "follow_arena": self.follow.get(), "prefer_splash": self.push.get(),
                 "slim": self.slim.get(), "plates": self.plates_on.get(), "keep_all": self.keep_all.get(), "deck_view": self.deck_view.get(), "bottom": self.bottom, "slim_place": self.slim_place, "deck_place": self.deck_place, "deck_list": self.deck_on.get(), "track_place": self.track_place, "track_list": self.track_on.get(), "track_small": self.track_small, "hover": self.hover_on.get(), "pie": self.pie_on.get(), "panels": {n: p.data() for n, p in self.panels.items()}, "fixes": self.fixes, "anchors": self.anchors, "small": sorted(self.small)}
@@ -2492,12 +2564,13 @@ class App:
     def set_follow(self):
         self.startup(self.follow.get())
         if self.follow.get():
-            messagebox.showinfo(APP_NAME, "From now on the overlay starts with Windows, reduced to an icon in the taskbar, opens with Arena and goes back to the icon when Arena closes."
-                                "\nThe X reduces it to the icon. To close it for good: gear menu > Quit overlay, or right click the icon > Close window.", parent=self.root)
+            icon, shut = ("next to the clock", "Quit") if self.tray else ("in the taskbar", "Close window")
+            messagebox.showinfo(APP_NAME, f"From now on the overlay starts with Windows, reduced to an icon {icon}, opens with Arena and goes back to the icon when Arena closes."
+                                f"\nThe X reduces it to the icon. To close it for good: gear menu > Quit overlay, or right click the icon > {shut}.", parent=self.root)
 
     def leave(self):
         """The X: wait in the taskbar when following Arena; closed from the taskbar, or without that option, quit."""
-        if self.follow.get() and self.root.state() != "iconic":
+        if (self.tray and self.tray.shown or self.follow.get()) and not self.away():
             self.remember()
             self.hide()
         else:
@@ -2506,7 +2579,28 @@ class App:
     def hide(self):
         self.show_windows(False)
         self.frame(self.root, True)  # a window without a title bar cannot become an icon
-        self.root.iconify()  # always leaves an icon: an invisible program could not be closed
+        if self.tray and self.tray.shown:
+            self.root.withdraw()  # only the icon next to the clock
+        else:
+            self.root.iconify()  # always leaves an icon: an invisible program could not be closed
+
+    def away(self):
+        """In the taskbar or next to the clock."""
+        return self.root.state() in ("iconic", "withdrawn")
+
+    def tray_events(self):
+        self.tray_job = self.root.after(200, self.tray_events)
+        while not self.tray.events.empty():
+            choice = self.tray.events.get()
+            if choice == "quit":
+                return self.close()
+            self.appear()
+            self.collapse(False)
+            if choice == "switch":
+                self.slim.set(not self.slim.get())
+                self.all_windows()
+            elif choice == "update":
+                self.program_update()
 
     def appear(self):
         self.root.deiconify()
@@ -2533,12 +2627,15 @@ class App:
         if self.follow.get():
             if now:
                 self.appear()
-            elif self.root.state() != "iconic":
+            elif not self.away():
                 self.remember()
                 self.hide()
 
     def close(self):
         self.remember()
+        if self.tray:
+            self.root.after_cancel(self.tray_job)
+            self.tray.close()
         self.root.after_cancel(self.job)
         self.root.after_cancel(self.card_job)
         if self.line_job:
@@ -2547,17 +2644,59 @@ class App:
             self.worker.terminate()
         self.root.destroy()
 
+def selftest(options, report):
+    """Build check: opens the program with empty data, tries the icon next to the clock, writes what happened."""
+    global DATA, SETTINGS, IMAGES, DRAFTS, RATINGS
+    DATA = os.path.abspath(report) + " data"
+    os.makedirs(DATA, exist_ok=True)
+    SETTINGS, IMAGES, DRAFTS, RATINGS = (os.path.join(DATA, n) for n in ("settings.json", "images", "drafts.json", "my_ratings.json"))
+    result = {"build": selfupdate.BUILD, "frozen": winstart.FROZEN}
+    try:
+        import PIL._tkinter_finder, PIL.ImageTk, UnityPy
+        messagebox.showinfo = messagebox.showwarning = lambda *a, **k: None  # nobody is there to press OK
+        messagebox.askyesno = lambda *a, **k: False
+        app = App(options)
+        def step(todo, wait):
+            app.root.update()
+            todo()
+            end = time.time() + wait
+            while time.time() < end:
+                app.root.update()
+                time.sleep(0.05)
+        step(lambda: None, 3)
+        result["tray"] = bool(app.tray and app.tray.shown)
+        if app.tray:
+            app.tray.shown = True  # a machine without a notification area still checks the hiding
+        step(app.leave, 1)
+        result["after_x"] = app.root.state()
+        step(lambda: app.tray.events.put("open"), 1)
+        result["after_open"] = app.root.state()
+        was = app.slim.get()
+        step(lambda: app.tray.events.put("switch"), 1)
+        result["switched"] = app.slim.get() != was
+        step(lambda: app.tray.events.put("quit"), 0)
+        result["errors"] = open(os.path.join(DATA, "error.log"), encoding="utf-8").read() if os.path.exists(os.path.join(DATA, "error.log")) else ""
+    except Exception:
+        result["errors"] = traceback.format_exc()
+    with open(report, "w", encoding="utf-8") as f:
+        json.dump(result, f)
+
 if __name__ == "__main__":
     multiprocessing.freeze_support()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--log", default=LOG)
     parser.add_argument("--db-dir")
     parser.add_argument("--wait", action="store_true", help="stay hidden until Arena opens")
+    parser.add_argument("--selftest", metavar="REPORT", help=argparse.SUPPRESS)
+    parser.add_argument("--trace", metavar="FILE", help=argparse.SUPPRESS)  # for tests: a line whenever Arena or what is shown changes
     options = parser.parse_args()
-    if winstart.first_instance():
+    if options.selftest:
+        selftest(options, options.selftest)
+    elif winstart.first_instance():
         winstart.asked_to_show()  # drop an old request
         if pointer():
-            move_old_data(os.environ["LOCALAPPDATA"])
+            if not winstart.FROZEN:  # the installed program never touches what a script copy left
+                move_old_data(os.environ["LOCALAPPDATA"])
             if not chosen_data():
                 use_data(os.path.dirname(pointer())) if options.wait else ask_data()
             DATA = chosen_data() or HERE

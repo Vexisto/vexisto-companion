@@ -1,6 +1,6 @@
 {
- "build": 5,
- "notes": "How to use: the guide opens from the gear menu",
+ "build": 6,
+ "notes": "Arena closed: Live shows nothing of the last session. Cube drafts: 17Lands numbers, no advice. Finished drafts no longer wait for a pack. The guide is offered at the first start.",
  "files": {
   "Start overlay.bat": "9046c369f31dfc6e26d41c39cf6aa9a54dc4322f0d31760cf09cfba25f71037e",
   "advisor.py": "1f96cea34313205c80ee3bf5480d82c6c6ec94e0c6386632f14f65337b15760d",
@@ -8,10 +8,11 @@
   "images.py": "4aaebb00ad478814d14889d509ad4f94093293830d7cae5a2caf106d9a65b31c",
   "mulligan.py": "359d9ca72cdb521e85aa5c088e8d63bdc17067603b9c1ab46e535f94fb04fd2e",
   "onscreen.py": "28f87545dfd3175c94a2d282983293a216c98dc7e37e10562e8f7faa380a15a9",
-  "overlay.pyw": "49806bce2b8194e05056cbb8c0e10d58f1672358d9f72083dd6e28c5955d3bc0",
-  "selfupdate.py": "985109196d1c47a3d3e0a089e30fe69315fcf6ca236c6ab434ef06b8b5f005b4",
-  "updater.py": "d35301949a5c565efc13262ab5cd5fcc5545fad3a22431910448146a2bd311a7",
-  "userguide.py": "c269435a657eb6cef2e018a1431e081e4bc46120d63aadb218539c8e38cd82b0",
-  "winstart.py": "563137f609ac5d553ecdb658d8713da724f95340bb0da72f70a605a2e92b0a70"
+  "overlay.pyw": "4fa74be7252b8dc3b50a3623c15b7b842a3d3abcfd843ee0d2902633d1706293",
+  "selfupdate.py": "e302353aac56b5511808bdc2e5988230b464289d2be6b104be787ffe032406f1",
+  "tray.py": "6a5e81bca5f73550d16d419cf2400fad75a3c7f128c722210a984e4ae16ef587",
+  "updater.py": "1c73f5d0853db2d9bc2887dfda14394c3ca4f18c0267406fdf6b521eedd86d38",
+  "userguide.py": "cc837296fd3add83a1974e093542042a9264da72ee9f2434e8f4b1e1abf79436",
+  "winstart.py": "2e02b6a82914edb8421c43d864b56ff6ca4ed057d678a24b89d4eeb0c90959ee"
  }
 }

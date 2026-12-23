@@ -22,8 +22,9 @@ HTML = r'''<!DOCTYPE html>
 <li><b>Dimensione</b>: ingranaggio &gt; Size, da 60% a 150%. Sotto l'80% le immagini si spengono, perché sarebbero illeggibili.</li>
 <li><b>Avvio automatico</b>: ingranaggio &gt; "Open and close with Arena". L'overlay parte con Windows come icona nella barra delle applicazioni e si apre con Arena. Per chiuderlo del tutto: clic destro sull'icona &gt; "Chiudi finestra".</li>
 <li><b>Deck suggestion</b>: fino a tre mazzi a confronto, con e senza splash. <b>Mulligan</b>: tenere o no la mano iniziale.</li>
-<li><b>Missing</b>: carte sparite in tutto il draft. <b>Tracker</b>: carte rimaste nel mazzo durante la partita.</li></ul>
-<h3>Tornei</h3><p>Fuori da Quick, Premier, Traditional e Pick-Two Draft i consigli si spengono da soli; restano statistiche, Missing e Tracker. Chiedi sempre prima all'organizzatore se sono ammessi.</p>
+<li><b>Missing</b>: carte sparite in tutto il draft. <b>Tracker</b>: carte rimaste nel mazzo durante la partita.</li>
+<li><b>Arena chiuso</b>: con "Live" selezionato compare "Arena is closed" e non viene mostrato niente della sessione precedente. Per rivedere un draft passato sceglilo nella lista della scheda Draft (ne restano al massimo 30).</li></ul>
+<h3>Tornei e Cube</h3><p>Fuori da Quick, Premier, Traditional e Pick-Two Draft i consigli si spengono da soli; restano statistiche, Missing e Tracker. Chiedi sempre prima all'organizzatore se sono ammessi. Nei <b>Cube</b> i consigli sono spenti perch&eacute; strategie e sinergie sono troppe: restano i numeri di 17Lands, scaricati al primo draft (qualche minuto).</p>
 <h3>Problemi</h3><ul>
 <li><b>Non trova Arena</b>: ingranaggio &gt; "Choose MTGA folder". "Check setup" dice cosa manca.</li>
 <li><b>Nessuna carta nel draft</b>: controlla i Detailed Logs e riavvia Arena.</li>
@@ -49,8 +50,9 @@ HTML = r'''<!DOCTYPE html>
 <li><b>Size</b>: gear menu &gt; Size, from 60% to 150%. Below 80% the images switch off, as they would be unreadable.</li>
 <li><b>Automatic start</b>: gear menu &gt; "Open and close with Arena". The overlay starts with Windows as a taskbar icon and opens with Arena. To quit: right-click the icon &gt; "Close window".</li>
 <li><b>Deck suggestion</b>: up to three decks to compare, with and without a splash. <b>Mulligan</b>: keep or mulligan the opening hand.</li>
-<li><b>Missing</b>: cards gone during the whole draft. <b>Tracker</b>: cards left in your library during a game.</li></ul>
-<h3>Tournaments</h3><p>Outside Quick, Premier, Traditional and Pick-Two Draft the advice turns itself off; statistics, Missing and Tracker stay on. Always ask the organizer first whether they are allowed.</p>
+<li><b>Missing</b>: cards gone during the whole draft. <b>Tracker</b>: cards left in your library during a game.</li>
+<li><b>Arena closed</b>: with "Live" selected you see "Arena is closed" and nothing of the previous session. To look at a past draft, choose it in the list of the Draft tab (30 are kept at most).</li></ul>
+<h3>Tournaments and Cube</h3><p>Outside Quick, Premier, Traditional and Pick-Two Draft the advice turns itself off; statistics, Missing and Tracker stay on. Always ask the organizer first whether they are allowed. In <b>Cube</b> drafts the advice is off because there are too many strategies and synergies: the 17Lands numbers stay, downloaded at the first draft (a few minutes).</p>
 <h3>Troubleshooting</h3><ul>
 <li><b>Arena not found</b>: gear menu &gt; "Choose MTGA folder". "Check setup" tells you what is missing.</li>
 <li><b>No cards during a draft</b>: check Detailed Logs and restart Arena.</li>

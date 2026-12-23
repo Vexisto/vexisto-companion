@@ -1,23 +1,37 @@
 """Program update from the public repository, installed only after the player's yes. Data and settings are never touched."""
-import hashlib, json, os, re, shutil, urllib.request
+import hashlib, json, os, re, shutil, subprocess, sys, tempfile, urllib.request
 
-BUILD = 5  # raised by make_release.py at every published version
+BUILD = 6  # raised by make_release.py at every published version
 BASE = "https://raw.githubusercontent.com/Vexisto/vexisto-companion/main/"
 ALLOWED = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_ ]*\.(py|pyw|bat)")  # code only, plain names: no data, icon or folders
 KEPT = ("COPY", "EDITION")  # lines of overlay.pyw that say whose copy this is
 
-def fetch(name, base=BASE):
+APP = "https://github.com/Vexisto/vexisto-companion/releases/latest/download/"  # the installed program updates from here
+SETUP = "VexistoCompanionSetup.exe"
+FROZEN = getattr(sys, "frozen", False)
+
+def fetch(name, base=BASE, limit=5_000_000):
     request = urllib.request.Request(base + urllib.request.quote(name), headers={"User-Agent": "VexistoCompanion", "Cache-Control": "no-cache"})
     with urllib.request.urlopen(request, timeout=20) as answer:
-        return answer.read(5_000_000)
+        return answer.read(limit)
 
-def check(base=BASE):
-    """(build, notes, files) of a newer published version, or None."""
-    info = json.loads(fetch("version.json", base).decode("utf-8"))
+def check(base=None):
+    """(build, notes, files) of a newer published version, or None. For the installed program `files` is the setup's hash."""
+    info = json.loads(fetch("setup.json" if FROZEN else "version.json", base or (APP if FROZEN else BASE)).decode("utf-8"))
     build = int(info["build"])
-    return (build, str(info.get("notes", "")), dict(info["files"])) if build > BUILD else None
+    return (build, str(info.get("notes", "")), {SETUP: info["sha256"]} if FROZEN else dict(info["files"])) if build > BUILD else None
 
-def look(box, base=BASE):
+def run_setup(files, base=APP):
+    """Installed program: downloads the new setup, checks it and starts it; the caller must close at once."""
+    data = fetch(SETUP, base, 300_000_000)
+    if hashlib.sha256(data).hexdigest() != files[SETUP]:
+        raise ValueError("the downloaded setup does not match its hash (try again in a few minutes)")
+    path = os.path.join(tempfile.mkdtemp(prefix="vexisto-"), SETUP)
+    with open(path, "wb") as f:
+        f.write(data)
+    subprocess.Popen([path, "/SILENT", "/NORESTART", "/RELAUNCH=1"], env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"})
+
+def look(box, base=None):
     """For a background thread: puts a newer version in the queue; no network or a broken answer is not news."""
     try:
         found = check(base)
