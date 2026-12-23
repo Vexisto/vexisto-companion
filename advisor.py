@@ -103,8 +103,9 @@ def rank(pack, pool, pick_no, taken):
         score -= 10 * commit * off
         if card["pips"] and lead and taken >= 4:
             why.append("second colour still open" if not off and len(lead) == 1 and not any(lead in p for p in card["pips"]) else f"fits {lead}" if not off else "can be a splash" if splash else "off colour")
-        if len({c for p in card["pips"] if len(p) == 1 for c in p}) > 1 and (off or taken < 4):
-            score -= 1.5 * (1 - commit)  # a gold card leaves fewer ways out
+        gold = {c for p in card["pips"] if len(p) == 1 for c in p}
+        if len(gold) > 1 and (off or taken < 4) and not gold <= {c for c in COLORS if weight[c] > 0}:
+            score -= 1.5 * (1 - commit)  # a gold card leaves fewer ways out, unless both its colours are already yours
         if card["kind"] == "Land":  # its value is where drafters really take it; colours as for any card
             useful = card["makes"] & set(lead)
             if card["makes"] and lead:
@@ -222,13 +223,14 @@ def try_mana(deck, special, colors, splash, lands):
     """Best split of the basic lands for these spells: highest value counting only the games in which each card can be cast."""
     values = [value_in(c, colors) for c in deck]
     free, a, b, best = lands - len(special), colors[0], colors[1], None
+    needed = {c for card in deck for p in card["pips"] for c in p}  # a colour no card asks for needs no lands
     for third in range(0, 5) if splash else (0,):
         for first in range(free - third + 1):
             basics = {a: first, b: free - third - first}
             if splash:
                 basics[splash] = third
             sources = mana(special, deck, basics, splash)
-            if min(sources[a], sources[b]) < 7 or splash and sources[splash] < 3:  # floors used by winning decks
+            if any(sources[c] < 7 for c in (a, b) if c in needed) or splash and sources[splash] < 3:  # floors used by winning decks
                 continue
             total = 0.0
             for card, value in zip(deck, values):
@@ -278,12 +280,18 @@ def builds(pool, push=0.0, measured=None):
     for pair in ("".join(p) for p in itertools.combinations(COLORS, 2)):
         usable = [c for c in spells if castable(c, pair)]
         rough = sum(sorted((c["worth"] - 45 for c in usable), reverse=True)[:23])
-        pure.append((rough, len(usable), pair))
+        thin = min(sum(any(color in p for p in c["pips"]) for c in usable) for color in pair)  # cards of the colour with fewer
+        pure.append((rough, len(usable), pair, thin))
     pure.sort(key=lambda r: -r[0])
     if not pure or pure[0][1] < 15:
         return []
+    # a pair needs cards of both colours; one colour alone is its own deck (written twice, "RR"), valued without any pair's numbers
+    alone = sorted(((sum(sorted((c["worth"] - 45 for c in spells if castable(c, color)), reverse=True)[:23]), sum(castable(c, color) for c in spells), color * 2)
+                    for color in COLORS), reverse=True)
+    real = [r[:3] for r in pure if r[3] >= 3] + [r for r in alone if r[1] >= 15][:2]
+    pure = sorted(real, reverse=True) if real else [r[:3] for r in pure]
     made = []
-    for _, count, pair in pure[:4]:
+    for _, count, pair in pure[:6]:
         if count < 15:
             continue
         plain = make_build(pool, pair, "", [], table, 0.0, guide)
@@ -301,14 +309,25 @@ def builds(pool, push=0.0, measured=None):
                 if build and build["sources"][splash] >= (4 if n == 3 else 3):
                     made.append(build)
     made.sort(key=lambda b: -b["score"])
+    for b in made:  # a pair with no card of one colour is that one colour, whatever second colour was tried
+        held = {c for card in b["deck"] if card not in b["extra"] for p in card["pips"] for c in p}
+        b["name"] = "".join(dict.fromkeys(c for c in b["pair"] if c in held)) or b["pair"][0]
+    seen = set()
+    made = [b for b in made if (b["name"], b["splash"]) not in seen and not seen.add((b["name"], b["splash"]))]
     if not made:
         return []
     first = made[0]
-    out = [first] + [b for b in made if b["pair"] == first["pair"] and bool(b["splash"]) != bool(first["splash"])][:1]
-    return out + [b for b in made if b["pair"] != first["pair"]][:1]
+    out = [first] + [b for b in made if b["name"] == first["name"] and bool(b["splash"]) != bool(first["splash"])][:1]
+    kinds = {(b["name"], bool(b["splash"])) for b in out}
+    for b in made:  # then the best of every other kind, in other colours first, so that three decks can be compared
+        if len(out) < 3 and (b["name"], bool(b["splash"])) not in kinds:
+            kinds.add((b["name"], bool(b["splash"])))
+            out.append(b)
+    return out
 
 def title(b):
-    return b["pair"] + (f" + {b['splash']}" if b["splash"] else "")
+    name = b.get("name", b["pair"])
+    return ("Mono " + name if len(name) == 1 else name) + (f" + {b['splash']}" if b["splash"] else "")
 
 def number(x):
     return f"{x:.1f}".removesuffix(".0")
