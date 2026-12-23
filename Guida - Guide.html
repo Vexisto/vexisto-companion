@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vexisto Companion - Guida / Guide</title>
+<style>body{font:17px/1.55 "Segoe UI",sans-serif;max-width:760px;margin:32px auto;padding:0 20px;color:#1d1f23;background:#fafafa}h1{font-size:28px;margin-bottom:4px}h2{font-size:21px;margin-top:32px}h3{font-size:17px;margin:24px 0 4px}a{color:#1c5fb8}li{margin:7px 0}nav{margin:12px 0 28px}code{background:#e9ebee;padding:1px 5px;border-radius:4px}hr{margin:48px 0;border:0;border-top:1px solid #ccc}.note{color:#555;font-size:15px}</style></head><body>
+<h1>Vexisto Companion</h1><div class="note">by Vexisto</div><nav><a href="#it">Italiano</a> &middot; <a href="#en">English</a></nav>
+<section id="it"><h2>Installazione (Windows)</h2><ol>
+<li><b>Installa Python 3.14</b>: <a href="https://www.python.org/ftp/python/3.14.11/python-3.14.11-amd64.exe">scarica Python 3.14.11 (64 bit)</a> e premi "Install Now". Non usare la 3.15: la libreria delle immagini non è ancora pronta. Se il link non funziona, cerca la 3.14 nella <a href="https://www.python.org/downloads/windows/">pagina ufficiale</a>.</li>
+<li><b>Sblocca lo zip</b>, solo se l'hai ricevuto da Vexisto: clic destro sul file zip &gt; Proprietà &gt; in basso spunta "Annulla blocco" (o "Sblocca") &gt; OK. Se la voce non c'è, passa oltre.</li>
+<li><b>Estrai tutto lo zip</b> in una cartella normale, per esempio Documenti. Non avviarlo da dentro lo zip.</li>
+<li><b>In Arena</b>: Options &gt; Account &gt; attiva "Detailed Logs (Plugin Support)", poi riavvia Arena. Usa la modalità finestra o senza bordi.</li>
+<li>Doppio clic su <code>Start overlay.bat</code>. Al primo avvio chiede dove tenere impostazioni, draft e immagini. La prima volta installa due componenti (<a href="https://pypi.org/project/pillow/">Pillow</a> e <a href="https://pypi.org/project/UnityPy/">UnityPy</a>) e scarica le statistiche: possono servire diversi minuti.</li></ol>
+<h3>Come si usa</h3><ul>
+<li><b>Draft</b>: carte del pacchetto con winrate in mano (GIH%) e pick medio (17L). "Advice" consiglia la pick, "Images" mostra le carte. Quando un pacchetto ritorna, sotto vedi le carte prese dagli altri. Clic destro su una carta: il tuo voto.</li>
+<li><b>Finestre separate</b>: clic destro su una scheda per staccarla e metterla dove vuoi, anche su un altro monitor. Chiudila per rimetterla al suo posto. Il pulsante &ndash; riduce ogni finestra a una riga con il suo nome. Trascina la riga dove vuoi: resta l&igrave;. Sopra Arena (bordo verde) si sposta con Arena, altrove (bordo giallo) resta ferma. Non la trovi pi&ugrave;? Fai di nuovo doppio clic su "Start overlay.bat".</li>
+<li><b>Slim</b> (scheda Draft): un numero su ogni carta di Arena e una piccola lista con le carte mancanti; il resto si riduce a una riga. Il numero &egrave; il GIH di 17Lands. Contorno giallo con scritto SUGGESTED = carta suggerita, numero verde = quasi alla pari (il suggerimento conta anche colori, removal e pick media). Se i numeri non cadono sulle carte: ingranaggio &gt; Slim view for picks &gt; Align the numbers, trascina 1 sulla prima carta e 2 sull'ultima, poi Done.</li>
+<li><b>Mazzo</b>: con Slim attivo, dopo il draft la lista mostra il mazzo suggerito sopra il deck builder di Arena. Premi Done una volta e riapri il mazzo: vedrai cosa aggiungere (+) e togliere (&minus;). Clic su una carta = fatta.</li>
+<li><b>Dimensione</b>: ingranaggio &gt; Size, da 60% a 150%. Sotto l'80% le immagini si spengono, perché sarebbero illeggibili.</li>
+<li><b>Avvio automatico</b>: ingranaggio &gt; "Open and close with Arena". L'overlay parte con Windows come icona nella barra delle applicazioni e si apre con Arena. Per chiuderlo del tutto: clic destro sull'icona &gt; "Chiudi finestra".</li>
+<li><b>Deck suggestion</b>: fino a tre mazzi a confronto, con e senza splash. <b>Mulligan</b>: tenere o no la mano iniziale.</li>
+<li><b>Missing</b>: carte sparite in tutto il draft. <b>Tracker</b>: carte rimaste nel mazzo durante la partita.</li></ul>
+<h3>Tornei</h3><p>Fuori da Quick, Premier, Traditional e Pick-Two Draft i consigli si spengono da soli; restano statistiche, Missing e Tracker. Chiedi sempre prima all'organizzatore se sono ammessi.</p>
+<h3>Problemi</h3><ul>
+<li><b>Non trova Arena</b>: ingranaggio &gt; "Choose MTGA folder". "Check setup" dice cosa manca.</li>
+<li><b>Nessuna carta nel draft</b>: controlla i Detailed Logs e riavvia Arena.</li>
+<li><b>"Impossibile verificare l'autore"</b>: compare perché il file arriva da internet e non è firmato. Se hai ricevuto lo zip da Vexisto, togli la spunta da "Avvisa sempre prima di aprire questo file" e premi Esegui. Se torna: clic destro su <code>Start overlay.bat</code> &gt; Proprietà &gt; "Annulla blocco" &gt; OK. Non disattivare gli avvisi di Windows in generale.</li>
+<li><b>Amministratore</b>: non serve. Avvialo con un normale doppio clic.</li>
+<li><b>Altro</b>: manda uno screenshot e il file <code>error.log</code>, se c'è (ingranaggio &gt; Open data folder).</li></ul>
+<h3>Aggiornare</h3><p>Quit overlay, cancella la cartella del programma ed estrai il nuovo zip: impostazioni, draft e immagini restano.</p>
+<h3>Sicurezza</h3><p>Legge soltanto i file di Arena, scrive solo nella sua cartella dati (ingranaggio &gt; Open data folder) e non invia dati tuoi. Solo se attivi "Open and close with Arena" si aggiunge ai programmi di avvio di Windows. Per toglierlo, disattiva quell'opzione, scegli "Quit overlay" e cancella la cartella dati e quella del programma.</p></section>
+<hr><section id="en" lang="en"><h2>Setup (Windows)</h2><ol>
+<li><b>Install Python 3.14</b>: <a href="https://www.python.org/ftp/python/3.14.11/python-3.14.11-amd64.exe">download Python 3.14.11 (64-bit)</a> and press "Install Now". Do not use 3.15: the image library is not ready for it yet. If the link fails, look for 3.14 on the <a href="https://www.python.org/downloads/windows/">official page</a>.</li>
+<li><b>Unblock the zip</b>, only if you got it from Vexisto: right-click the zip file &gt; Properties &gt; tick "Unblock" at the bottom &gt; OK. If the option is not there, go on.</li>
+<li><b>Extract the whole zip</b> into a normal folder, such as Documents. Do not run it from inside the zip.</li>
+<li><b>In Arena</b>: Options &gt; Account &gt; turn on "Detailed Logs (Plugin Support)", then restart Arena. Use windowed or borderless mode.</li>
+<li>Double-click <code>Start overlay.bat</code>. The first start asks where to keep settings, drafts and pictures. The first time it installs two components (<a href="https://pypi.org/project/pillow/">Pillow</a> and <a href="https://pypi.org/project/UnityPy/">UnityPy</a>) and downloads the statistics: this can take several minutes.</li></ol>
+<h3>How to use it</h3><ul>
+<li><b>Draft</b>: the pack with win rate in hand (GIH%) and average pick (17L). "Advice" suggests a pick, "Images" shows the cards. When a pack comes back, the cards taken by others are listed below. Right-click a card to rate it.</li>
+<li><b>Separate windows</b>: right-click a tab to detach it and put it anywhere, even on another monitor. Close it to put it back. The &ndash; button shrinks each window to one line with its name. Drag the line anywhere: it stays there. Over Arena (green edge) it moves with Arena, elsewhere (yellow edge) it stays put. Cannot find it? Double-click "Start overlay.bat" again.</li>
+<li><b>Slim</b> (Draft tab): a number on each card in Arena and a small list of the missing cards; the rest becomes one line. The number is the 17Lands GIH. Yellow border with SUGGESTED = suggested card, green number = nearly as good (the suggestion also counts colours, removal and average pick). If the numbers miss the cards: gear &gt; Slim view for picks &gt; Align the numbers, drag 1 onto the first card and 2 onto the last, then Done.</li>
+<li><b>Deck</b>: with Slim on, after the draft the list shows the suggested deck over Arena's deck builder. Press Done once and open the deck again to see what to add (+) and take out (&minus;). Click a card to tick it.</li>
+<li><b>Size</b>: gear menu &gt; Size, from 60% to 150%. Below 80% the images switch off, as they would be unreadable.</li>
+<li><b>Automatic start</b>: gear menu &gt; "Open and close with Arena". The overlay starts with Windows as a taskbar icon and opens with Arena. To quit: right-click the icon &gt; "Close window".</li>
+<li><b>Deck suggestion</b>: up to three decks to compare, with and without a splash. <b>Mulligan</b>: keep or mulligan the opening hand.</li>
+<li><b>Missing</b>: cards gone during the whole draft. <b>Tracker</b>: cards left in your library during a game.</li></ul>
+<h3>Tournaments</h3><p>Outside Quick, Premier, Traditional and Pick-Two Draft the advice turns itself off; statistics, Missing and Tracker stay on. Always ask the organizer first whether they are allowed.</p>
+<h3>Troubleshooting</h3><ul>
+<li><b>Arena not found</b>: gear menu &gt; "Choose MTGA folder". "Check setup" tells you what is missing.</li>
+<li><b>No cards during a draft</b>: check Detailed Logs and restart Arena.</li>
+<li><b>"The publisher could not be verified"</b>: it appears because the file came from the internet and is not signed. If you got the zip from Vexisto, untick "Always ask before opening this file" and press Run. If it comes back: right-click <code>Start overlay.bat</code> &gt; Properties &gt; "Unblock" &gt; OK. Do not turn off Windows warnings in general.</li>
+<li><b>Administrator</b>: not needed. Start it with a normal double-click.</li>
+<li><b>Anything else</b>: send a screenshot and the file <code>error.log</code>, if there is one (gear menu &gt; Open data folder).</li></ul>
+<h3>Updating</h3><p>Quit overlay, delete the program folder and extract the new zip: settings, drafts and pictures are kept.</p>
+<h3>Safety</h3><p>It only reads Arena's files, writes only in its data folder (gear menu &gt; Open data folder) and sends none of your data. Only if you turn on "Open and close with Arena" does it add itself to the Windows startup programs. To remove it, turn that option off, choose "Quit overlay" and delete the data folder and the program folder.</p></section>
+<hr><p class="note">Data / Dati: <a href="https://www.17lands.com/public_datasets">17Lands public datasets</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), processed by this tool. Unofficial fan tool, not endorsed by 17Lands or Wizards of the Coast.</p></body></html>
