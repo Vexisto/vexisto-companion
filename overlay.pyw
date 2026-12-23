@@ -1,7 +1,7 @@
 """Vexisto Companion: reads MTG Arena's Player.log and ranks the current pack with pod and 17lands data."""
 import argparse, csv, ctypes, glob, json, os, re, sqlite3, sys, threading, time, zlib, tkinter as tk
 from tkinter import font as tkfont, ttk, filedialog, messagebox, simpledialog
-import advisor, arena_art, collections, images, mulligan, multiprocessing, queue, random, shutil, traceback, updater, winstart, onscreen, selfupdate
+import advisor, arena_art, collections, images, mulligan, multiprocessing, queue, random, shutil, traceback, updater, winstart, onscreen, selfupdate, userguide
 
 HERE = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
 LOG = os.path.expandvars(r"%USERPROFILE%\AppData\LocalLow\Wizards Of The Coast\MTGA\Player.log")
@@ -869,6 +869,7 @@ class App:
         menu.add_command(label="Update data from 17Lands", command=lambda: self.update_data(True))
         menu.add_checkbutton(label="Update data automatically", variable=self.autoupdate)
         menu.add_checkbutton(label="Open and close with Arena", variable=self.follow, command=self.set_follow)
+        menu.add_command(label="How to use", command=self.how_to)
         menu.add_command(label="Check for program update...", command=self.program_update)
         menu.add_checkbutton(label="Look for program updates automatically", variable=self.autocheck)
         menu.add_command(label="Quit overlay", command=self.close)
@@ -2283,6 +2284,12 @@ class App:
                  + (" + decks of strong players" if self.cards.measured.get(code) else " (deck data missing: Update data from 17Lands)") for code in self.cards.sets]
         messagebox.showinfo(APP_NAME, "\n".join(([f"Personal copy for {COPY}", ""] if COPY else []) + (self.problems() or ["Arena and its log: OK."]) + [f"Program build: {selfupdate.BUILD}", f"Data folder: {DATA}", f"Numbers on the cards: {getattr(self, 'why_hidden', 'Slim view is off')}", ""] + dates
                                                      + ([self.news] if self.news else [])), parent=self.root)
+
+    def how_to(self):
+        try:
+            userguide.show(DATA, COPY)
+        except OSError as error:
+            messagebox.showwarning(APP_NAME, f"The guide could not be opened: {error}", parent=self.root)
 
     def program_update(self):
         """Asks the public repository for a newer program and installs it after a yes."""

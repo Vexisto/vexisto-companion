@@ -1,6 +1,6 @@
 {
- "build": 4,
- "notes": "New name everywhere: data folder, startup entry and exe are now Vexisto Companion",
+ "build": 5,
+ "notes": "How to use: the guide opens from the gear menu",
  "files": {
   "Start overlay.bat": "9046c369f31dfc6e26d41c39cf6aa9a54dc4322f0d31760cf09cfba25f71037e",
   "advisor.py": "1f96cea34313205c80ee3bf5480d82c6c6ec94e0c6386632f14f65337b15760d",
@@ -8,9 +8,10 @@
   "images.py": "4aaebb00ad478814d14889d509ad4f94093293830d7cae5a2caf106d9a65b31c",
   "mulligan.py": "359d9ca72cdb521e85aa5c088e8d63bdc17067603b9c1ab46e535f94fb04fd2e",
   "onscreen.py": "28f87545dfd3175c94a2d282983293a216c98dc7e37e10562e8f7faa380a15a9",
-  "overlay.pyw": "c05b1d6f91856323e49b9e6582db065b6f8bd590423ff152d3f5c517d8a02ca3",
-  "selfupdate.py": "682a3f40e121620897a94e6de7b320a96b3d427b57e6a9cad57a64668e48ea5a",
+  "overlay.pyw": "49806bce2b8194e05056cbb8c0e10d58f1672358d9f72083dd6e28c5955d3bc0",
+  "selfupdate.py": "985109196d1c47a3d3e0a089e30fe69315fcf6ca236c6ab434ef06b8b5f005b4",
   "updater.py": "d35301949a5c565efc13262ab5cd5fcc5545fad3a22431910448146a2bd311a7",
+  "userguide.py": "c269435a657eb6cef2e018a1431e081e4bc46120d63aadb218539c8e38cd82b0",
   "winstart.py": "563137f609ac5d553ecdb658d8713da724f95340bb0da72f70a605a2e92b0a70"
  }
 }

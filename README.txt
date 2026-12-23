@@ -7,7 +7,7 @@ START
 2. In Arena: Options > Account > enable "Detailed Logs (Plugin Support)", then restart Arena.
 3. Run Arena windowed or borderless.
 4. Unzip into a normal folder (Documents, not Program Files) and double-click "Start overlay.bat". The first time it installs Pillow and UnityPy (card images).
-Gear menu > Check setup tells you what is missing. Arena's folder is found automatically; if not, gear menu > Choose MTGA folder.
+Gear menu > How to use opens the full guide. Gear menu > Check setup tells you what is missing. Arena's folder is found automatically; if not, gear menu > Choose MTGA folder.
 
 UPDATING: gear menu > Check for program update installs a newer program from github.com/Vexisto/vexisto-companion, only after your yes. When there is one, a window asks you by itself (not during a game or a draft).
 By hand: Quit overlay, delete this folder and unzip the new one. Settings, drafts and pictures stay in the data folder: the first start asks where to put it,
