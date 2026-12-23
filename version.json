@@ -1,17 +1,17 @@
 {
- "build": 7,
- "notes": "Deck suggestion: real two-colour decks first, one-colour decks named and valued as such, up to three decks to compare. Picks: a gold card in the colours you already have is no longer held back.",
+ "build": 8,
+ "notes": "Picks: a 2nd, 3rd or 4th copy of a card you already have counts a little less, measured on 17Lands games (gear menu > More copies of a card count less). Update data from 17Lands once to get the numbers per card.",
  "files": {
   "Start overlay.bat": "9046c369f31dfc6e26d41c39cf6aa9a54dc4322f0d31760cf09cfba25f71037e",
-  "advisor.py": "370bace7d3a4e4ff7f3149e17310d9a8dfff13cf94bdcabb7c294c40e360b776",
+  "advisor.py": "8a8c84be3899e6c3d22700cf23e48463c1a61638dbf252a62ba3fb7ff4617b69",
   "arena_art.py": "380ac6ab38b590b5ebc4b8ba4d0e54213749b96cf568d47f000e9d887fbeaf3f",
   "images.py": "4aaebb00ad478814d14889d509ad4f94093293830d7cae5a2caf106d9a65b31c",
   "mulligan.py": "359d9ca72cdb521e85aa5c088e8d63bdc17067603b9c1ab46e535f94fb04fd2e",
   "onscreen.py": "28f87545dfd3175c94a2d282983293a216c98dc7e37e10562e8f7faa380a15a9",
-  "overlay.pyw": "4fa74be7252b8dc3b50a3623c15b7b842a3d3abcfd843ee0d2902633d1706293",
-  "selfupdate.py": "13bb27d10e92e986d75182b5e3000986a19e869b59297ddc1a93a0f5d25cd29b",
+  "overlay.pyw": "dba0dd227076c448e758f459936fe23470b2afd795685cac881152f43bf827d9",
+  "selfupdate.py": "e7d3851471beb411015f94d7a0cf087d92795a87ae24fd224ef99382b95f4530",
   "tray.py": "6a5e81bca5f73550d16d419cf2400fad75a3c7f128c722210a984e4ae16ef587",
-  "updater.py": "1c73f5d0853db2d9bc2887dfda14394c3ca4f18c0267406fdf6b521eedd86d38",
+  "updater.py": "4c0ae18fe2efd7dda419cdbb3a6341e2f407a653fc82e91debb820f48f531d5b",
   "userguide.py": "cc837296fd3add83a1974e093542042a9264da72ee9f2434e8f4b1e1abf79436",
   "winstart.py": "2e02b6a82914edb8421c43d864b56ff6ca4ed057d678a24b89d4eeb0c90959ee"
  }

@@ -189,6 +189,7 @@ class Cards:
             data = load_json(newest(f"{code}_synergy.json"))
             data = data if data.get("v") == 3 else {}
             self.extra[code] = {part: {front(n): v for n, v in data.get(part, {}).items()} for part in ("arch", "play")}
+            self.extra[code]["again"] = {front(n): v for n, v in data.get("copies", {}).get("cards", {}).items()}
             self.measured[code] = data
         points = [(num(r.get("pod_pick") or r.get("l17_pick")), num(r.get("gih_wr"))) for d in self.sets.values() for r in d.values()]
         self.line = advisor.trend([p for p in points if None not in p])
@@ -279,6 +280,7 @@ class Cards:
                                  "removal": self.kind(grp) != "Land" and bool(advisor.REMOVAL.search(text)),
                                  "basic": name in advisor.NAMES.values(), "fix": advisor.fixing(text),
                                  "set": code, "key": front(name),
+                                 "again": self.extra.get(code, {}).get("again", {}).get(front(name), self.measured.get(code, {}).get("copies", {}).get("groups", {}).get(advisor.group_of(self.kind(grp), value))),
                                  "arch": self.extra.get(code, {}).get("arch", {}).get(front(name), {}), "play": self.extra.get(code, {}).get("play", {}).get(front(name), {}),
                                  "makes": set(re.findall(r"\{o([WUBRG])\}", added))
                                  | {c for c, basic in advisor.NAMES.items() if basic == name}}
@@ -736,6 +738,8 @@ class App:
         self.ratings, self.row_grp = load_json(RATINGS), {}
         self.news, self.updating, self.asked, self.tried = "", False, False, set()
         self.push = tk.BooleanVar(value=saved.get("prefer_splash", False))
+        self.copies = tk.BooleanVar(value=saved.get("copies_cost", True))
+        advisor.COPIES = self.copies.get()
         self.autoupdate = tk.BooleanVar(value=saved.get("autoupdate", True))
         self.autocheck = tk.BooleanVar(value=saved.get("autocheck", True))  # newer program: look at the start, then every 3 hours
         self.releases, self.release, self.offered = queue.Queue(), None, 0
@@ -902,6 +906,7 @@ class App:
         menu.add_radiobutton(label="Pictures: real cards (Scryfall)", value=True, variable=self.real, command=self.source)
         menu.add_radiobutton(label="Pictures: built from Arena's files (no download)", value=False, variable=self.real, command=self.source)
         menu.add_checkbutton(label="Prefer splash (+1 point)", variable=self.push, command=lambda: self.showing("Deck") and self.deck())
+        menu.add_checkbutton(label="More copies of a card count less", variable=self.copies, command=self.set_copies)
         menu.add_command(label="Prepare all card images", command=self.preload)
         menu.add_command(label="Choose MTGA folder...", command=self.choose_folder)
         menu.add_command(label="Check setup", command=self.check_setup)
@@ -1930,9 +1935,16 @@ class App:
                 found.append((name, value, share))
         return sorted(found, key=lambda f: (-(f[2] or 0), f[1], f[0]))
 
+    def set_copies(self):
+        advisor.COPIES = self.copies.get()
+        self.redraw()
+        self.draw_slim()
+        if self.showing("Deck"):
+            self.deck()
+
     def draw_deck(self):
         """The suggested deck on Arena's deck builder; + and - against the deck saved with Done, the only one Arena writes in its log."""
-        pool, key = self.log.pool, (tuple(self.log.pool), self.build_no, self.push.get(), id(self.cards.measured.get("")), len(self.cards.measured))
+        pool, key = self.log.pool, (tuple(self.log.pool), self.build_no, self.push.get(), self.copies.get(), id(self.cards.measured.get("")), len(self.cards.measured))
         if self.deck_cache[0] != key:
             chosen = {}
             self.ticked.clear()  # another draft or another build
@@ -2548,7 +2560,7 @@ class App:
                 self.note_place(name)
         data = {"welcomed": self.welcomed, "pictures": self.pictures.get(), "widths": {k: round(v) for k, v in self.widths.items()}, "size": self.size.get(),
                 "apart": [n for n in TABS if self.apart[n].get()], "places": {k: list(v) for k, v in self.places.items()}, "x": x, "y": y, "height": height, "alpha": round(self.alpha.get(), 2),
-                "order": self.sort.get(), "compact": self.compact.get(), "shrink": self.auto.get(), "mtga": self.folder, "autoupdate": self.autoupdate.get(), "autocheck": self.autocheck.get(), "real_cards": self.real.get(), "follow_arena": self.follow.get(), "prefer_splash": self.push.get(),
+                "order": self.sort.get(), "compact": self.compact.get(), "shrink": self.auto.get(), "mtga": self.folder, "autoupdate": self.autoupdate.get(), "autocheck": self.autocheck.get(), "real_cards": self.real.get(), "follow_arena": self.follow.get(), "prefer_splash": self.push.get(), "copies_cost": self.copies.get(),
                 "slim": self.slim.get(), "plates": self.plates_on.get(), "keep_all": self.keep_all.get(), "deck_view": self.deck_view.get(), "bottom": self.bottom, "slim_place": self.slim_place, "deck_place": self.deck_place, "deck_list": self.deck_on.get(), "track_place": self.track_place, "track_list": self.track_on.get(), "track_small": self.track_small, "hover": self.hover_on.get(), "pie": self.pie_on.get(), "panels": {n: p.data() for n, p in self.panels.items()}, "fixes": self.fixes, "anchors": self.anchors, "small": sorted(self.small)}
         if data != getattr(self, "saved", None) and self.root.winfo_height() > 1:
             self.saved = data

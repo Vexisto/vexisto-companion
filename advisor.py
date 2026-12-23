@@ -25,6 +25,31 @@ def fixing(text):
         return "any"
     return "search" if re.search(r"asic landcycling|(?<!may )[Ss]earch your library for a basic land|you may search your library for a basic land", own) else ""
 
+COPIES = True  # gear menu: more copies of the same card count less
+# What a second copy in hand loses, in win-rate points, when the data file has no number for the card (17Lands FRA and TRK together, Dec 2026):
+# c = creature, s = other spell, then the cost (2 = two or less, 5 = five or more). Nearly the same everywhere, a little more for cheap creatures.
+DROP = {"c2": 2.6, "c3": 2.2, "c4": 1.8, "c5": 2.2, "s2": 2.1, "s3": 1.7, "s4": 1.9, "s5": 2.0, "any": 2.1}
+OTHERS = (0.0, 0.385, 0.627, 0.779)  # chance that one of 1, 2, 3 other copies is among the other 15 cards seen in a game
+
+def group_of(kind, value):
+    return ("c" if kind == "Creature" else "s") + str(min(max(value, 2), 5))
+
+def again_cost(card, earlier):
+    """Points lost by one more copy of a card you already have `earlier` times: both in hand are worth less than twice one."""
+    if not COPIES or not earlier or card["kind"] == "Land":
+        return 0.0
+    drop = card.get("again")
+    drop = DROP[group_of(card["kind"], card["value"])] if drop is None else drop
+    return max(0.0, min(drop, 6.0)) * OTHERS[min(earlier, 3)]
+
+def repeats(cards):
+    """For each card of the list, the cost of being the 2nd, 3rd... copy in it."""
+    seen, out = {}, []
+    for c in cards:
+        out.append(again_cost(c, seen.get(c["name"], 0)))
+        seen[c["name"]] = seen.get(c["name"], 0) + 1
+    return out
+
 def value_in(card, pair):
     """Value of a card in these two colours: its win rate there, where the dataset has enough games."""
     return card["worth"] + card["arch"].get(pair, 0.0)
@@ -113,6 +138,10 @@ def rank(pack, pool, pick_no, taken):
             why.append("land for both your colours" if len(useful) > 1 else "land, helps a splash" if useful and len(card["makes"]) > 1 else "land")
         if len(lead) == 2 and not off:
             score += card["arch"].get(lead, 0.0) * commit
+        same = sum(c["name"] == card["name"] for c in pool)
+        if again_cost(card, same):
+            score -= again_cost(card, same)
+            why.append(f"copy no. {same + 1}: -{again_cost(card, same):.1f}")
         if card["removal"]:
             score += 0.7  # small: the win rate already contains most of it
             why.append("removal")
@@ -147,7 +176,9 @@ def choose_spells(cards, size, pair="", guide=None):
     """Best cards by win rate and by what strong players really play, with at least the creatures and cheap spells their decks have."""
     guide = guide or {}
     mix, shape = guide.get("mix", 0), guide.get("shape", {}).get(pair, {})
-    ranked = sorted(cards, key=lambda c: round(value_in(c, pair) + mix * 10 * (played(c, pair) - 0.7), 6), reverse=True)
+    key = lambda c: round(value_in(c, pair) + mix * 10 * (played(c, pair) - 0.7), 6)
+    ranked = sorted(cards, key=key, reverse=True)
+    ranked = [c for _, c in sorted(zip(repeats(ranked), ranked), key=lambda x: round(key(x[1]) - x[0], 6), reverse=True)]  # every further copy a little lower
     deck, rest = ranked[:size], ranked[size:]
     for wanted, minimum in ((lambda c: c["kind"] == "Creature", shape.get("creatures", 14)), (lambda c: c["value"] <= 2, shape.get("cheap", 6))):
         while sum(map(wanted, deck)) < minimum:
@@ -221,7 +252,7 @@ def mana(pool_lands, deck, basics, splash):
 
 def try_mana(deck, special, colors, splash, lands):
     """Best split of the basic lands for these spells: highest value counting only the games in which each card can be cast."""
-    values = [value_in(c, colors) for c in deck]
+    values = [value_in(c, colors) - cost for c, cost in zip(deck, repeats(deck))]
     free, a, b, best = lands - len(special), colors[0], colors[1], None
     needed = {c for card in deck for p in card["pips"] for c in p}  # a colour no card asks for needs no lands
     for third in range(0, 5) if splash else (0,):
@@ -358,6 +389,12 @@ def report(found, index, push=0.0):
     friends = [f"{one} + {two} (x{lift:.1f})" for one, two, lift in b["guide"].get("often", []) if one.split(" // ")[0] in here and two.split(" // ")[0] in here][:4]
     if friends:
         out.append("Often together in strong decks (a hint, not in the estimate): " + "; ".join(friends))
+    costs, more = repeats(deck), {}
+    for c, cost in zip(deck, costs):
+        if cost:
+            more.setdefault(c["name"], []).append(f"-{cost:.1f}")
+    if more:
+        out.append("More copies count less (17Lands games): " + "; ".join(f"{name} x{len(v) + 1} ({', '.join(v)})" for name, v in more.items()))
     out.append("")
     for label, low, high in CURVE:
         group = [c["name"] for c in deck if low <= c["value"] <= high]

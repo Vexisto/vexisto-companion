@@ -81,6 +81,7 @@ The overlay measures it on the 17Lands public games (files *_synergy.json), with
 How much it counts is decided by a test: it rebuilds strong decks it has never seen and keeps the weight that comes closest.
 "Often together" lists cards that strong decks combine more than chance; it is only a hint and does not change the estimate.
 "Prefer splash" (gear menu) adds one point to splash decks: a taste, not data.
+"More copies of a card count less" (gear menu, on at the start): the 2nd, 3rd and 4th copy of a card you already have lose some points, measured on 17Lands games (two copies in hand win less than twice one). Update data from 17Lands once to get the numbers per card.
 "points" = estimated win-rate points against the best build. Under one point, choose the deck you prefer.
 
 DATA

@@ -83,6 +83,35 @@ def shrink(value, games, trust):
     return value * games / (games + trust)
 
 STRONG = 0.58  # players of this usual win rate or more
+SPREAD, BETWEEN = 3.0, 0.35  # how much the real cost of a second copy differs from card to card and from group to group (points squared, measured on FRA and TRK)
+
+def group_of(fact):
+    """'c2' = creature of cost 2 or less, 's5' = other spell of cost 5 or more ('any' in the file = the whole set)."""
+    return ("c" if fact[1] else "s") + str(min(max(fact[2], 2), 5))
+
+def copies_cost(stats, names, known):
+    """What a second copy in hand loses, in win-rate points: decks with 2+ copies, lift of the first copy seen minus lift of the second.
+    One card alone is too noisy: groups are pulled towards the average of the set and cards towards their group, as far as their games ask."""
+    found, groups = [], {}
+    for k, (none, one, more) in enumerate(stats):
+        if known[k] is None or known[k][0] or min(none[0], one[0], more[0]) < 200:  # lands and cards Arena's database does not know are left out
+            continue
+        r = [100 * x[1] / x[0] for x in (none, one, more)]
+        found.append((k, 2 * r[1] - r[0] - r[2], 2500 * (1 / none[0] + 4 / one[0] + 1 / more[0]), more[0]))
+    for k, drop, noise, _ in found:
+        for g in (group_of(known[k]), "any"):
+            x = groups.setdefault(g, [0.0, 0.0, 0])
+            x[0], x[1], x[2] = x[0] + drop / noise, x[1] + 1 / noise, x[2] + 1
+    if "any" not in groups:
+        return {"groups": {}, "cards": {}, "games": 0}
+    whole = groups["any"][0] / groups["any"][1]
+    mean = {g: (x[0] / x[1] * BETWEEN + whole / x[1]) / (BETWEEN + 1 / x[1]) for g, x in groups.items()}
+    mean["any"] = whole
+    out = {"groups": {g: round(v, 2) for g, v in mean.items()}, "cards": {}, "games": sum(f[3] for f in found)}
+    for k, drop, noise, _ in found:
+        base = mean[group_of(known[k])]
+        out["cards"][names[k]] = round((drop * SPREAD + base * noise) / (SPREAD + noise), 2)
+    return out
 MIXES = (0, 0.5, 1, 2, 4, 8, 16)
 
 def learn(strong, names, known, rate, arch):
@@ -188,20 +217,28 @@ def analyse(code, event, progress, files=()):
     side = [at.get("sideboard_" + n) for n in names]
     once = [at[c] for c in ("draft_id", "build_index") if c in at]
     arch, split, seen_decks, strong = {}, {}, set(), []
+    again = [[[0, 0.0], [0, 0.0], [0, 0.0]] for _ in names]  # decks with 2+ copies: games and wins above the player's level with 0, 1, 2+ copies seen
     for row in rows:
-        won, seen, deck = row[at["won"]] == "True", [], []
+        won, seen, deck, twice = row[at["won"]] == "True", [], [], []
         for k, hand, drawn, main in cards:
             if row[hand] != "0" or row[drawn] != "0":
                 n = int(row[hand]) + int(row[drawn])
                 total[k][0] += n
                 total[k][1] += n * won
                 seen.append(k)
+            else:
+                n = 0
             if full and row[main] != "0":
                 deck.append(k)
+                if row[main] != "1":
+                    twice.append((k, min(n, 2)))
         if not full or len(row[at["main_colors"]]) != 2:
             continue
         pair = pair_of(row[at["main_colors"]])
         level = float(row[skill]) if skill is not None and row[skill] else 0.55
+        for k, n in twice:
+            again[k][n][0] += 1
+            again[k][n][1] += won - level
         group = split.setdefault(pair, [[0, 0, 0.0], [0, 0, 0.0]])[bool(row[at["splash_colors"]])]  # games, wins, wins expected from the player's level
         group[0] += 1
         group[1] += won
@@ -225,6 +262,7 @@ def analyse(code, event, progress, files=()):
             if abs(diff) >= 0.2:
                 data["arch"].setdefault(names[k], {})[pair] = round(diff, 2)
     data.update(learn(strong, names, known, rate, data["arch"]))
+    data["copies"] = copies_cost(again, names, known)
     for pair, (pure, splash) in split.items():
         if min(pure[0], splash[0]) >= 500:
             gap = 100 * ((splash[1] - splash[2]) / splash[0] - (pure[1] - pure[2]) / pure[0])
@@ -246,7 +284,7 @@ def current(path):
     try:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
-            return data.get("v") == 3 and "share" in data
+            return data.get("v") == 3 and "share" in data and "copies" in data
     except (OSError, ValueError):
         return False
 
