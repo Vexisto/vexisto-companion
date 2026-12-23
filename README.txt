@@ -9,7 +9,7 @@ START
 4. Unzip into a normal folder (Documents, not Program Files) and double-click "Start overlay.bat". The first time it installs Pillow and UnityPy (card images).
 Gear menu > Check setup tells you what is missing. Arena's folder is found automatically; if not, gear menu > Choose MTGA folder.
 
-UPDATING: gear menu > Check for program update installs a newer program from github.com/Vexisto/vexisto-companion, only after your yes.
+UPDATING: gear menu > Check for program update installs a newer program from github.com/Vexisto/vexisto-companion, only after your yes. When there is one, a window asks you by itself (not during a game or a draft).
 By hand: Quit overlay, delete this folder and unzip the new one. Settings, drafts and pictures stay in the data folder: the first start asks where to put it,
 and gear menu > Move data folder changes it.
 
@@ -96,7 +96,7 @@ The overlay only reads Arena's log and card files; it never changes them, never 
 Slim view also reads where Arena's window and the mouse pointer are and, if the layout is on "recognise it", looks at Arena's window as described above.
 It writes only in its data folder (gear menu > Open data folder: settings, drafts, pictures, statistics) and sends nothing about you or your drafts. It connects to 17Lands (statistics) and
 Scryfall (card pictures; the gear menu can switch to pictures built from Arena's own files). 
-It connects to GitHub only when you press Check for program update.
+It asks GitHub for a newer program at the start and every 3 hours (gear menu > Look for program updates automatically turns this off).
 Only if you turn on "Open and close with Arena" (gear menu) it adds itself to your Windows startup programs.
 To remove it, turn that option off if you used it, choose Quit overlay, then delete the data folder and this one.
 Errors are written in red on the window and in the file error.log.

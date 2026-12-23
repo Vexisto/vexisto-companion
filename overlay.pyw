@@ -1,5 +1,5 @@
 """ALC draft overlay: reads MTG Arena's Player.log and ranks the current pack with pod and 17lands data."""
-import argparse, csv, ctypes, glob, json, os, re, sqlite3, sys, time, zlib, tkinter as tk
+import argparse, csv, ctypes, glob, json, os, re, sqlite3, sys, threading, time, zlib, tkinter as tk
 from tkinter import font as tkfont, ttk, filedialog, messagebox, simpledialog
 import advisor, arena_art, collections, images, mulligan, multiprocessing, queue, random, shutil, traceback, updater, winstart, onscreen, selfupdate
 
@@ -676,6 +676,9 @@ class App:
         self.news, self.updating, self.asked, self.tried = "", False, False, set()
         self.push = tk.BooleanVar(value=saved.get("prefer_splash", False))
         self.autoupdate = tk.BooleanVar(value=saved.get("autoupdate", True))
+        self.autocheck = tk.BooleanVar(value=saved.get("autocheck", True))  # newer program: look at the start, then every 3 hours
+        self.releases, self.release, self.offered = queue.Queue(), None, 0
+        self.next_check, self.picked = time.time() + 5, 0
         self.follow = tk.BooleanVar(value=saved.get("follow_arena", False))
         self.arena, self.looked = winstart.arena_running(), time.time()
         self.collapsed, self.by_hand, self.full_height = False, False, saved.get("height", 500)
@@ -831,6 +834,7 @@ class App:
         menu.add_checkbutton(label="Update data automatically", variable=self.autoupdate)
         menu.add_checkbutton(label="Open and close with Arena", variable=self.follow, command=self.set_follow)
         menu.add_command(label="Check for program update...", command=self.program_update)
+        menu.add_checkbutton(label="Look for program updates automatically", variable=self.autocheck)
         menu.add_command(label="Quit overlay", command=self.close)
         menu.add_command(label="Export draft", command=self.export)
         menu.add_separator()
@@ -2251,9 +2255,31 @@ class App:
             return say("showinfo", "This is a built exe: it cannot update itself. Download the new version and build it again.")
         try:
             found = selfupdate.check()
-            if not found:
-                return say("showinfo", f"You have the latest version (build {selfupdate.BUILD}).")
-            build, notes, files = found
+        except Exception as error:
+            return say("showwarning", f"Update not done, nothing was changed.\n{error}")
+        if not found:
+            return say("showinfo", f"You have the latest version (build {selfupdate.BUILD}).")
+        self.offer(found)
+
+    def watch_program(self):
+        """Offers a newer program once per build, never during a game or a draft; a no lasts until the next start."""
+        if not self.autocheck.get() or getattr(sys, "frozen", False):
+            return
+        if time.time() >= self.next_check:
+            self.next_check = time.time() + 3 * 3600
+            threading.Thread(target=selfupdate.look, args=(self.releases,), daemon=True).start()
+        while not self.releases.empty():
+            self.release = self.releases.get()
+        busy = self.log.match.running or time.time() - self.picked < 600
+        if self.release and self.release[0] > self.offered and not busy and self.root.state() == "normal":
+            self.offered = self.release[0]
+            self.root.after_idle(self.offer, self.release)
+
+    def offer(self, found):
+        say = lambda kind, text: getattr(messagebox, kind)(APP_NAME, text, parent=self.root)
+        build, notes, files = found
+        self.offered = build
+        try:
             if not say("askyesno", f"Build {build} is available (you have {selfupdate.BUILD}).\n\n{notes}\n\nInstall it now? Settings, drafts and card data stay as they are."):
                 return
             selfupdate.install(files, HERE, os.path.join(DATA, "previous version"))
@@ -2366,6 +2392,8 @@ class App:
                 self.update_data()
             if changed:
                 save_history(self.log.history)
+                if self.log.pack:
+                    self.picked = time.time()
                 if self.log.pack:  # a live pick: show the draft tab
                     if self.chosen:
                         self.list_drafts()
@@ -2382,6 +2410,7 @@ class App:
             if self.showing("Tracker"):
                 self.tracker()
             self.after_update()
+            self.watch_program()
             self.remember()
             for gallery in (self.gallery, self.deck_gallery, self.hand_gallery):
                 gallery.refresh()
@@ -2404,7 +2433,7 @@ class App:
                 self.note_place(name)
         data = {"pictures": self.pictures.get(), "widths": {k: round(v) for k, v in self.widths.items()}, "size": self.size.get(),
                 "apart": [n for n in TABS if self.apart[n].get()], "places": {k: list(v) for k, v in self.places.items()}, "x": x, "y": y, "height": height, "alpha": round(self.alpha.get(), 2),
-                "order": self.sort.get(), "compact": self.compact.get(), "shrink": self.auto.get(), "mtga": self.folder, "autoupdate": self.autoupdate.get(), "real_cards": self.real.get(), "follow_arena": self.follow.get(), "prefer_splash": self.push.get(),
+                "order": self.sort.get(), "compact": self.compact.get(), "shrink": self.auto.get(), "mtga": self.folder, "autoupdate": self.autoupdate.get(), "autocheck": self.autocheck.get(), "real_cards": self.real.get(), "follow_arena": self.follow.get(), "prefer_splash": self.push.get(),
                 "slim": self.slim.get(), "plates": self.plates_on.get(), "keep_all": self.keep_all.get(), "deck_view": self.deck_view.get(), "bottom": self.bottom, "slim_place": self.slim_place, "deck_place": self.deck_place, "deck_list": self.deck_on.get(), "track_place": self.track_place, "track_list": self.track_on.get(), "track_small": self.track_small, "hover": self.hover_on.get(), "pie": self.pie_on.get(), "panels": {n: p.data() for n, p in self.panels.items()}, "fixes": self.fixes, "anchors": self.anchors, "small": sorted(self.small)}
         if data != getattr(self, "saved", None) and self.root.winfo_height() > 1:
             self.saved = data

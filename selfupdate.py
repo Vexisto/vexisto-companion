@@ -1,7 +1,7 @@
-"""Program update from the public repository, only when the player asks for it. Data and settings are never touched."""
+"""Program update from the public repository, installed only after the player's yes. Data and settings are never touched."""
 import hashlib, json, os, re, shutil, urllib.request
 
-BUILD = 2  # raised by make_release.py at every published version
+BUILD = 3  # raised by make_release.py at every published version
 BASE = "https://raw.githubusercontent.com/Vexisto/vexisto-companion/main/"
 ALLOWED = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_ ]*\.(py|pyw|bat)")  # code only, plain names: no data, icon or folders
 KEPT = ("COPY", "EDITION")  # lines of overlay.pyw that say whose copy this is
@@ -16,6 +16,15 @@ def check(base=BASE):
     info = json.loads(fetch("version.json", base).decode("utf-8"))
     build = int(info["build"])
     return (build, str(info.get("notes", "")), dict(info["files"])) if build > BUILD else None
+
+def look(box, base=BASE):
+    """For a background thread: puts a newer version in the queue; no network or a broken answer is not news."""
+    try:
+        found = check(base)
+        if found:
+            box.put(found)
+    except Exception:
+        pass
 
 def keep_identity(old, new):
     for key in KEPT:
