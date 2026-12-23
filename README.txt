@@ -1,4 +1,4 @@
-Vexisto Companion (ALC draft overlay) - by Vexisto
+Vexisto Companion (draft overlay for MTG Arena) - by Vexisto
 Card data: 17Lands public datasets (https://www.17lands.com/public_datasets, CC BY 4.0), processed by this tool.
 Unofficial fan tool, not endorsed by Wizards of the Coast or 17Lands. Windows only.
 

@@ -1,4 +1,4 @@
-"""ALC draft overlay: reads MTG Arena's Player.log and ranks the current pack with pod and 17lands data."""
+"""Vexisto Companion: reads MTG Arena's Player.log and ranks the current pack with pod and 17lands data."""
 import argparse, csv, ctypes, glob, json, os, re, sqlite3, sys, threading, time, zlib, tkinter as tk
 from tkinter import font as tkfont, ttk, filedialog, messagebox, simpledialog
 import advisor, arena_art, collections, images, mulligan, multiprocessing, queue, random, shutil, traceback, updater, winstart, onscreen, selfupdate
@@ -9,15 +9,19 @@ DB_DIRS = [r"C:\Program Files\Wizards of the Coast\MTGA\MTGA_Data\Downloads\Raw"
            r"C:\Program Files (x86)\Wizards of the Coast\MTGA\MTGA_Data\Downloads\Raw",
            r"C:\Program Files (x86)\Steam\steamapps\common\MTGA\MTGA_Data\Downloads\Raw"]
 COPY = ""  # name of the person this copy was made for
-APP_NAME = "Vexisto Companion"  # what the player reads; folders keep their old "ALC overlay" names, so nothing is lost
+APP_NAME = "Vexisto Companion"
+OLD_NAME = "ALC overlay"  # the name up to build 3: its data folder is renamed at the first start
 EDITION = ""  # keeps the author's data apart from the public copies on the same PC
 
 PERSONAL = ("settings.json", "drafts.json", "my_ratings.json", "images")
 
+def folder_name(name):
+    return " - ".join(x for x in (name, EDITION or COPY) if x)
+
 def pointer():
     """Small file that remembers which data folder was chosen; it stays when the program folder is deleted."""
     base = os.environ.get("LOCALAPPDATA") if sys.platform == "win32" else None
-    return os.path.join(base, " - ".join(x for x in ("ALC overlay", EDITION or COPY) if x), "location.txt") if base else ""
+    return os.path.join(base, folder_name(APP_NAME), "location.txt") if base else ""
 
 def chosen_data():
     try:
@@ -39,6 +43,38 @@ def use_data(folder, source=HERE):
     with open(pointer(), "w", encoding="utf-8") as f:
         f.write(folder)
 
+def move_old_data(base):
+    """Data kept under the old name takes the new one; if Windows refuses, it stays where it is and is still used."""
+    old, new = (os.path.join(base, folder_name(name)) for name in (OLD_NAME, APP_NAME))
+    old_pointer, new_pointer = os.path.join(old, "location.txt"), os.path.join(new, "location.txt")
+    if os.path.exists(new_pointer):
+        return
+    try:
+        with open(old_pointer, encoding="utf-8") as f:
+            folder = f.read().strip()
+    except OSError:
+        return
+    if not os.path.isdir(folder):
+        return
+    usual = os.path.normcase(os.path.normpath(folder)) == os.path.normcase(os.path.normpath(old))
+    named = os.path.basename(folder) == f"{OLD_NAME} data"
+    target = new if usual else os.path.join(os.path.dirname(folder), f"{APP_NAME} data") if named else folder
+    if target != folder and not os.path.exists(target):
+        try:
+            os.rename(folder, target)
+            folder = target
+        except OSError:
+            pass  # a file is open: keep the old place
+    os.makedirs(new, exist_ok=True)
+    with open(new_pointer, "w", encoding="utf-8") as f:
+        f.write(folder)
+    if not usual:
+        try:
+            os.remove(old_pointer)
+            os.rmdir(old)
+        except OSError:
+            pass
+
 def ask_data():
     """First start: where should settings, drafts, pictures and statistics go?"""
     window = tk.Tk()
@@ -49,8 +85,8 @@ def ask_data():
     if not messagebox.askyesno(APP_NAME, "Settings, drafts, pictures and statistics are kept in a separate folder, so you can delete and unzip the program again.\n\n"
                                f"Use this folder?\n{usual}\n\nNo = choose another one. You can change it later in the gear menu.", parent=window):
         picked = filedialog.askdirectory(parent=window, title=f"Folder for the {APP_NAME} data")
-        folder = os.path.join(os.path.normpath(picked), "ALC overlay data") if picked else usual
-        if os.path.basename(os.path.normpath(picked or "")) == "ALC overlay data":
+        folder = os.path.join(os.path.normpath(picked), f"{APP_NAME} data") if picked else usual
+        if os.path.basename(os.path.normpath(picked or "")) in (f"{APP_NAME} data", f"{OLD_NAME} data"):
             folder = os.path.normpath(picked)
     try:
         use_data(folder)
@@ -644,7 +680,7 @@ class App:
                 pass
         if sys.platform == "win32":  # our own button in the taskbar, not Python's
             try:
-                ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Vexisto.ALCoverlay")
+                ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Vexisto.Companion")
             except (AttributeError, OSError):
                 pass
         self.root = root = tk.Tk()
@@ -2232,7 +2268,7 @@ class App:
         if not picked or not pointer():
             return
         folder = os.path.normpath(picked)
-        folder = folder if os.path.basename(folder) == "ALC overlay data" else os.path.join(folder, "ALC overlay data")
+        folder = folder if os.path.basename(folder) in (f"{APP_NAME} data", f"{OLD_NAME} data") else os.path.join(folder, f"{APP_NAME} data")
         self.remember()
         try:
             use_data(folder, DATA)
@@ -2513,8 +2549,10 @@ if __name__ == "__main__":
     options = parser.parse_args()
     if winstart.first_instance():
         winstart.asked_to_show()  # drop an old request
-        if pointer() and not chosen_data():
-            use_data(os.path.dirname(pointer())) if options.wait else ask_data()
+        if pointer():
+            move_old_data(os.environ["LOCALAPPDATA"])
+            if not chosen_data():
+                use_data(os.path.dirname(pointer())) if options.wait else ask_data()
             DATA = chosen_data() or HERE
             SETTINGS, IMAGES, DRAFTS, RATINGS = (os.path.join(DATA, n) for n in ("settings.json", "images", "drafts.json", "my_ratings.json"))
         App(options).root.mainloop()

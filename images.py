@@ -39,7 +39,7 @@ class Store:
         if api:
             time.sleep(max(0, self.last + GAP - time.time()))
             self.last = time.time()
-        request = urllib.request.Request(address, headers={"User-Agent": "ALCOverlay/1.0", "Accept": "*/*"})
+        request = urllib.request.Request(address, headers={"User-Agent": "VexistoCompanion/1.0", "Accept": "*/*"})
         with urllib.request.urlopen(request, timeout=20) as reply:
             return reply.read()
 

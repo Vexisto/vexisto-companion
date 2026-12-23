@@ -3,7 +3,8 @@ import ctypes, os, sys, zlib
 from ctypes import wintypes
 HERE = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
 SHOW = os.path.join(HERE, "show.flag")  # left by a second start: the running overlay shows itself
-RUN, ENTRY = r"Software\Microsoft\Windows\CurrentVersion\Run", "ALC overlay"
+RUN, ENTRY = r"Software\Microsoft\Windows\CurrentVersion\Run", "Vexisto Companion"
+OLD_ENTRY = "ALC overlay"  # the name up to build 3
 WINDOWS = sys.platform == "win32"
 
 class Entry(ctypes.Structure):
@@ -45,9 +46,9 @@ def set_startup(on):
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN) as key:
         if on:
             winreg.SetValueEx(key, ENTRY, 0, winreg.REG_SZ, command())
-        else:
+        for name in (OLD_ENTRY,) if on else (ENTRY, OLD_ENTRY):
             try:
-                winreg.DeleteValue(key, ENTRY)
+                winreg.DeleteValue(key, name)
             except FileNotFoundError:
                 pass
 
@@ -59,7 +60,7 @@ def first_instance():
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel.CreateMutexW.restype = ctypes.c_void_p
     kernel.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
-    mutex = kernel.CreateMutexW(None, False, f"ALC-overlay-{zlib.crc32(HERE.lower().encode())}")
+    mutex = kernel.CreateMutexW(None, False, f"Vexisto-Companion-{zlib.crc32(HERE.lower().encode())}")
     return ctypes.get_last_error() != 183  # ERROR_ALREADY_EXISTS
 
 def ask_to_show():

@@ -4,7 +4,7 @@ import csv, gzip, io, json, os, pathlib, re, sqlite3, urllib.error, urllib.reque
 from email.utils import parsedate_to_datetime
 
 BASE = "https://data.17landscapes.com/analysis_data"
-AGENT = {"User-Agent": "ALC-overlay/1.0"}
+AGENT = {"User-Agent": "VexistoCompanion/1.0"}
 FIELDS = "card,colors,rarity,copies,pod_pick,l17_pick,earlier_by,gih_wr,late_pct,early_takers,stay_pct,new_color_takers,join_pct".split(",")
 MIN_GAMES = 200
 

@@ -1,16 +1,16 @@
 {
- "build": 3,
- "notes": "Looks for a newer program at the start and every 3 hours",
+ "build": 4,
+ "notes": "New name everywhere: data folder, startup entry and exe are now Vexisto Companion",
  "files": {
   "Start overlay.bat": "9046c369f31dfc6e26d41c39cf6aa9a54dc4322f0d31760cf09cfba25f71037e",
   "advisor.py": "1f96cea34313205c80ee3bf5480d82c6c6ec94e0c6386632f14f65337b15760d",
   "arena_art.py": "380ac6ab38b590b5ebc4b8ba4d0e54213749b96cf568d47f000e9d887fbeaf3f",
-  "images.py": "0457b56f230987a9a0d06577a81f6d261eccbc2f49af878e583a2ec902bb8d24",
+  "images.py": "4aaebb00ad478814d14889d509ad4f94093293830d7cae5a2caf106d9a65b31c",
   "mulligan.py": "359d9ca72cdb521e85aa5c088e8d63bdc17067603b9c1ab46e535f94fb04fd2e",
   "onscreen.py": "28f87545dfd3175c94a2d282983293a216c98dc7e37e10562e8f7faa380a15a9",
-  "overlay.pyw": "09a68fafceaa38c3bb1c6f0eb9e40d03e63e6a733bab4b7280fcc8cbc401ed08",
-  "selfupdate.py": "d9b881a1e9f89181940dd8d65c8b922109d4db4f18906072448a326ce56fc838",
-  "updater.py": "0fb5061263ebe59ff1936e6d3652b4cc2f7f59d8412f5ce21a5730180c0db3c2",
-  "winstart.py": "5e9d17de93a2758cb9c893e87014272f09beb761a6d6d94b1aeb5510425c0c6a"
+  "overlay.pyw": "c05b1d6f91856323e49b9e6582db065b6f8bd590423ff152d3f5c517d8a02ca3",
+  "selfupdate.py": "682a3f40e121620897a94e6de7b320a96b3d427b57e6a9cad57a64668e48ea5a",
+  "updater.py": "d35301949a5c565efc13262ab5cd5fcc5545fad3a22431910448146a2bd311a7",
+  "winstart.py": "563137f609ac5d553ecdb658d8713da724f95340bb0da72f70a605a2e92b0a70"
  }
 }
