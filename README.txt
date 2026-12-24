@@ -37,7 +37,7 @@ With the whole window closed only the name is left, with a switch under it: ON s
 While Slim is on, nothing opens the whole window by itself. Opening it yourself ([+] or double click on the line) switches Slim off: press Slim to go back.
 The whole window always opens inside one screen and sticks to a border when you let it go near it.
 A small number on each card of Arena's pack and a short list of the cards gone from it; the main window becomes one line.
-The number is the 17Lands GIH win rate, the same as in the table. A yellow border with the word SUGGESTED marks the suggested card, a green number the cards nearly as good (within
+The number is the 17Lands GIH win rate, the same as in the table. A yellow border with the small word SUGGESTED on its bottom edge marks the suggested card, a green number the cards nearly as good (within
 1.5 points). The suggestion also counts your colours, how early the card is usually taken, removal and the creatures you need, so it is not always the highest
 number. In tournament mode there are only the numbers. The list shows the pack you are drafting, best first, the suggested card in yellow.
 When a pack comes back it also shows the cards gone from it (orange) and the one you took (blue). While you wait for the next pack, the last one stays in the list. Gear menu > Check setup says why the numbers are hidden, if they are.
@@ -52,7 +52,7 @@ Deck builder: with Slim on, after a draft the list shows the suggested deck over
 tick it, drag the panel anywhere. Arena writes your deck in its log only when you press Done: before that the list says what to play and what to leave out,
 after that (press Done, open the deck again) it says exactly what to add (+) and take out (-). Slim menu > Deck list in Arena's deck builder turns it off.
 
-Games: with Slim on, a thin tracker lies over Arena: copies you still have (hand + library) / copies in the deck, mana value and chance to draw each card.
+Games: with Slim on, a thin tracker lies over Arena: copies left in the library / copies in the deck (a card in your hand is no longer counted), mana value and chance to draw each card.
 The count goes back by itself when a card returns to the hand or the library.
 Every list sticks to the borders of Arena's window, or of the screen it is on, when you drag it near them, and stays there when it grows or shrinks. [-] leaves only one line with cards and lands left, and it is
 remembered; [x] turns it off (Slim menu > Tracker during the games turns it on again). Point at a name in any of these lists to see the card (Slim menu > Card preview when pointing at a name).
@@ -89,6 +89,13 @@ The overlay measures it on the 17Lands public games (files *_synergy.json), with
 How much it counts is decided by a test: it rebuilds strong decks it has never seen and keeps the weight that comes closest.
 "Often together" lists cards that strong decks combine more than chance; it is only a hint and does not change the estimate.
 "Prefer splash" (gear menu) adds one point to splash decks: a taste, not data.
+Build 11: a suggested deck is always 40 cards (basic lands fill the places when the colours have too few playables). With cards that count differently named
+lands, lands of other names that make a main colour stay in. One answer or bomb of a fourth colour can come in when lands already in the deck give that colour.
+Pick (gear menu, three switches): creatures and answers you already have, a splash weighed by its sources, Planet makers as half a source. The thresholds
+(5 answers, 15 creatures) are judgement, not data. Slim menu: the reason for the suggestion under the pack, the sideboard and column titles in the tracker,
+the longest list in rows (then the mouse wheel scrolls it). Gear menu > Tournament mode always on: no pick, deck or mulligan advice whatever the event is called.
+LIMIT: for lands the builder counts coloured mana only. A special land that does something else (draws, makes a Planet, gives mana for a sacrifice) is left
+out even when it may be worth the slot: that is your call. The program helps the player, it does not replace them.
 Under "Pool" a grey line says where the numbers of the set come from and how fresh they are; gear menu > "Where the numbers come from" explains them.
 "More copies of a card count less" (gear menu, on at the start): the 2nd, 3rd and 4th copy of a card you already have lose some points, measured on 17Lands games (two copies in hand win less than twice one). Update data from 17Lands once to get the numbers per card.
 "points" = estimated win-rate points against the best build. Under one point, choose the deck you prefer.

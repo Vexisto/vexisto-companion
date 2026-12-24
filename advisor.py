@@ -5,6 +5,12 @@ NAMES = {"W": "Plains", "U": "Island", "B": "Swamp", "R": "Mountain", "G": "Fore
 REMOVAL = re.compile(r"destroy target (\w+ )?(creature|nonland)|damage to (any target|target creature)|exile (up to one )?target "
                      r"(nonland|creature|permanent an opponent)|target creature gets -|enchanted creature gets -|fights? target", re.I)
 
+INTERACT = re.compile(r"return (up to one )?target (creature|nonland permanent)[^.]*to (its|their) owner's hand|counter target|stun counters? on|doesn't untap during"
+                      r"|exile target [^.]*until|damage equal to (its|their) power to target", re.I)  # answers that are not removal: bounce, counterspells, stun, lock, exile until
+NEEDS = True  # gear menu: the pick looks at how many creatures and how much interaction your colours already hold
+SPLASH = True  # gear menu: a splash card is weighed by how often its colour would be there
+PIECES = True  # gear menu: a card that makes a Planet or another piece giving any colour counts as half a source
+
 def symbols(cost):
     """'o2oBo(U/R)' -> (mana value, [set of colours per coloured symbol])."""
     value, pips = 0, []
@@ -24,6 +30,10 @@ def fixing(text):
     if re.search(r"Add one mana of any color(?!\. Spend this mana only)", own):
         return "any"
     return "search" if re.search(r"asic landcycling|(?<!may )[Ss]earch your library for a basic land|you may search your library for a basic land", own) else ""
+
+def piece(text):
+    """True if the card makes something that gives any colour (the Planet tokens of TRK): the ability stands in quotes."""
+    return bool(re.search(r'[Cc]reate[^.]*"[^"]*Add one mana of any color', text))
 
 COPIES = True  # gear menu: more copies of the same card count less
 # What a second copy in hand loses, in win-rate points, when the data file has no number for the card (17Lands FRA and TRK together, Dec 2026):
@@ -101,12 +111,34 @@ def misfit(card, weight, lead):
     second = min(weight[c] for c in lead)
     return max(min(1.0, max(0.2, 1 - weight[c] / second)) for c in missing)
 
+def splash_sources(pool, colors):
+    """What the pool already holds for a colour outside the main two: 1 for a land, half for a mana creature, a fetcher or a piece maker."""
+    total = 0.0
+    for c in pool:
+        if c["kind"] == "Land":
+            total += 0 if c["basic"] else 1 if c["makes"] & colors or c["fix"] else 0.5 if PIECES and c.get("piece") else 0
+        else:
+            total += 0.5 if c["fix"] or PIECES and c.get("piece") else 0
+    return total
+
 def can_splash(card, pool, lead):
-    """One symbol outside your colours, and two cards already picked that make or fetch that colour."""
+    """One symbol outside your colours, and two cards already picked that make or fetch that colour (with the switch: sources worth 1.5)."""
     outside = [p for p in card["pips"] if not p & set(lead)]
     if len(lead) < 2 or len(outside) != 1:
         return False
+    if SPLASH:
+        return splash_sources(pool, outside[0]) >= 1.5
     return sum(bool(c["makes"] & outside[0]) and not c["basic"] or c["fix"] != "" for c in pool) >= 2
+
+def splash_loss(card, pool, lead):
+    """Points a splash card loses: the games in which its colour is missing (sources in the pool plus one basic), the usual cost of a splash deck, the cards already waiting for that colour."""
+    outside = [p for p in card["pips"] if not p & set(lead)][0]
+    sources = min(splash_sources(pool, outside) + 1, 6.0)
+    color = max(outside)
+    alone = {"pips": [{color}], "value": card["value"]}
+    share = (castable_share(alone, {color: sources}, 17) + castable_share(alone, {color: sources}, 17, True)) / 2
+    waiting = sum(c["name"] != card["name"] and c["kind"] != "Land" and not castable(c, lead) and castable(c, lead + color) for c in pool)
+    return (1 - share) * max(card["worth"] - STUCK, 0.0) + 0.75 + max(0, waiting - 1), sources
 
 def rank(pack, pool, pick_no, taken):
     """[(points, index in pack, reasons)], best first. Value first; colours count more and more until about pack 3."""
@@ -114,6 +146,10 @@ def rank(pack, pool, pick_no, taken):
     commit = max(0.0, min(1.0, (taken - 3) / 25))
     creatures = sum(c["kind"] == "Creature" for c in pool)
     cheap = sum(c["kind"] == "Creature" and c["value"] <= 2 for c in pool)
+    mine = [c for c in pool if c["kind"] != "Land" and castable(c, lead)] if len(lead) == 2 else []
+    answer = lambda c: 1.0 if c["removal"] else 0.5 if c.get("interact") else 0.0  # removal counts whole; bounce, stun, counterspells and the like count half
+    bodies = sum(c["kind"] == "Creature" for c in mine)
+    answers = sum(map(answer, mine)) + sum(answer(c) for c in pool if len(lead) == 2 and c["kind"] != "Land" and not castable(c, lead) and can_splash(c, pool, lead))
     ranked = []
     for i, card in enumerate(pack):
         if card["basic"]:
@@ -122,12 +158,16 @@ def rank(pack, pool, pick_no, taken):
         if card["pod"] is not None:
             why.append(f"usually pick {card['pod']:.1f}")
         off = misfit(card, weight, lead)
-        splash = off > 0 and card["worth"] >= 57 and can_splash(card, pool, lead)
-        if splash:
+        strong = bool(card.get("interact", card["removal"])) or card["worth"] >= 59
+        splash = off > 0 and card["worth"] >= (56 if strong and SPLASH else 57) and can_splash(card, pool, lead)
+        if splash and SPLASH:
+            loss, sources = splash_loss(card, pool, lead)
+            off = min(off, max(loss / 10, 0.0 if strong else 0.5 * off))  # the full weighing for bombs and answers; another card keeps half the penalty
+        elif splash:
             off *= 0.5
         score -= 10 * commit * off
         if card["pips"] and lead and taken >= 4:
-            why.append("second colour still open" if not off and len(lead) == 1 and not any(lead in p for p in card["pips"]) else f"fits {lead}" if not off else "can be a splash" if splash else "off colour")
+            why.append("second colour still open" if not off and len(lead) == 1 and not any(lead in p for p in card["pips"]) else f"fits {lead}" if not off else (f"splash, {number(sources)} sources with a basic" if SPLASH else "can be a splash") if splash else "off colour")
         gold = {c for p in card["pips"] if len(p) == 1 for c in p}
         if len(gold) > 1 and (off or taken < 4) and not gold <= {c for c in COLORS if weight[c] > 0}:
             score -= 1.5 * (1 - commit)  # a gold card leaves fewer ways out, unless both its colours are already yours
@@ -145,6 +185,13 @@ def rank(pack, pool, pick_no, taken):
         if card["removal"]:
             score += 0.7  # small: the win rate already contains most of it
             why.append("removal")
+        if NEEDS and mine and taken >= 12 and (not off or splash):
+            if answer(card) and answers < 5:
+                score += commit * answer(card) * min(2.0, 0.5 * (5 - answers))
+                why.append(f"only {number(answers)} answers in {lead}")
+            if card["kind"] == "Creature" and bodies >= 15:
+                score -= commit * min(3.0, 0.6 * (bodies - 14))
+                why.append(f"{bodies} creatures already")
         if card["kind"] == "Creature" and taken >= 10:
             if card["value"] <= 2 and cheap < taken / 8:
                 score += commit
@@ -244,14 +291,14 @@ def castable_share(card, sources, lands, late=False):
     return result
 
 def mana(pool_lands, deck, basics, splash):
-    """Sources per colour: lands, plus half for a creature or artifact with any colour and half for a card that fetches a basic."""
+    """Sources per colour: lands, plus half for a creature or artifact with any colour, for a card that fetches a basic and (switch) for one that makes a piece giving any colour."""
     out = {}
     for c in basics:
         out[c] = basics[c] + sum(c in land["makes"] or land["fix"] == "search" and basics[c] > 0 for land in pool_lands)
-        out[c] += 0.5 * sum(card["fix"] == "any" or card["fix"] == "search" and basics[c] > 0 and c == splash for card in deck)
+        out[c] += 0.5 * sum(card["fix"] == "any" or card["fix"] == "search" and basics[c] > 0 and c == splash or PIECES and not card["fix"] and bool(card.get("piece")) for card in deck)
     return out
 
-def try_mana(deck, special, colors, splash, lands):
+def try_mana(deck, special, colors, splash, lands, second=""):
     """Best split of the basic lands for these spells: highest value counting only the games in which each card can be cast."""
     values = [value_in(c, colors) - cost for c, cost in zip(deck, repeats(deck))]
     free, a, b, best = lands - len(special), colors[0], colors[1], None
@@ -261,8 +308,10 @@ def try_mana(deck, special, colors, splash, lands):
             basics = {a: first, b: free - third - first}
             if splash:
                 basics[splash] = third
+            if second:
+                basics[second] = 0  # a second splash only on what is already there: lands of other names and mana creatures, never a basic
             sources = mana(special, deck, basics, splash)
-            if any(sources[c] < 7 for c in (a, b) if c in needed) or splash and sources[splash] < 3:  # floors used by winning decks
+            if any(sources[c] < 7 for c in (a, b) if c in needed) or splash and sources[splash] < 3 or second and sources[second] < 2.5:  # floors used by winning decks
                 continue
             total = 0.0
             for card, value in zip(deck, values):
@@ -272,33 +321,39 @@ def try_mana(deck, special, colors, splash, lands):
                 best = (total, basics, sources)
     return best
 
-def special_lands(pool, colors, splash, lands):
-    """Lands worth a slot: both main colours, then a main colour with the splash, then those that fetch a basic (only for a splash)."""
-    wanted = set(colors) | ({splash} if splash else set())
-    out = [c for c in pool if c["kind"] == "Land" and not c["basic"] and (len(c["makes"] & wanted) > 1 or c["fix"] == "any" or splash and c["fix"] == "search")]
-    out.sort(key=lambda c: (-len(c["makes"] & set(colors)), c["name"]))
+def special_lands(pool, colors, splash, lands, second="", worlds=False):
+    """Lands worth a slot: both main colours, then a main colour with the splash, then those that fetch a basic (only for a splash).
+    With cards that count differently named lands (worlds), also any land that makes one of the main colours: it stands in for a basic and adds a name."""
+    wanted = set(colors) | set(splash) | set(second)
+    out = [c for c in pool if c["kind"] == "Land" and not c["basic"] and (len(c["makes"] & wanted) > 1 or c["fix"] == "any" or splash and c["fix"] == "search"
+                                                                         or worlds and c["makes"] & set(colors))]
+    out = list({c["name"]: c for c in out}.values()) if worlds else out  # a second copy adds no name
+    out.sort(key=lambda c: (-len(c["makes"] & set(colors)), -len(c["makes"] & wanted), c["name"]))
     return out[:lands - 8]
 
-def make_build(pool, pair, splash, extra, table, push=0.0, guide=None):
+def make_build(pool, pair, splash, extra, table, push=0.0, guide=None, second=""):
     spells = [c for c in pool if c["kind"] != "Land"]
     usable = [c for c in spells if castable(c, pair)]
     keep = 23 - len(extra)
     deck, rest = choose_spells(usable, keep, pair, guide)
     lands, shape = 17, (guide or {}).get("shape", {}).get(pair, {})
     light = shape.get("light_cost", 0) if shape else 2.5  # average cost of the strong decks that play 16 lands or fewer
-    if len(deck) >= 15 and not extra and sum(c["value"] for c in deck) / len(deck) <= light and sum(c["value"] >= 5 for c in deck) <= 2:
+    if len(usable) >= 24 and not extra and sum(c["value"] for c in deck) / len(deck) <= light and sum(c["value"] >= 5 for c in deck) <= 2:
         lands = 16
         deck, rest = choose_spells(usable, 24, pair, guide)
     deck = deck + extra
-    special = special_lands(pool, pair, splash, lands)
-    found = try_mana(deck, special, pair, splash, lands)
+    lands = max(lands, 40 - len(deck))  # too few playables: the deck is 40 cards all the same, basic lands take the empty places
+    special = special_lands(pool, pair, splash, lands, second, any(c.get("worlds") for c in deck))
+    found = try_mana(deck, special, pair, splash, lands, second)
     if found is None:
         return None
     total, basics, sources = found
-    total += (40 - lands - len(deck)) * 45  # empty places are filled with very weak cards
+    total += max(0, lands - 17) * 45  # a land beyond the 17th stands in for a missing card and counts like a very weak one
     known = table.get(pair)
     cost = (known[4] if known and len(known) > 4 else known[1] - known[0] if known else USUAL_COST) if splash else 0.0
-    return {"pair": pair, "splash": splash, "extra": extra, "deck": deck, "rest": rest, "lands": lands, "special": special, "basics": basics,
+    total -= 0.25 / SEEN if second else 0  # a second splash colour: a quarter of a point more, a guess and not data
+    left = sorted({c["name"] for c in pool if c["kind"] == "Land" and not c["basic"]} - {c["name"] for c in special})
+    return {"pair": pair, "splash": splash, "second": second, "left": left, "extra": extra, "deck": deck, "rest": rest, "lands": lands, "special": special, "basics": basics,
             "sources": sources, "known": known, "guide": guide or {}, "score": SEEN * total + 0.5 * cost + (push if splash else 0.0)}  # win-rate points; half of what 17Lands sees splash decks lose
 
 def builds(pool, push=0.0, measured=None):
@@ -340,26 +395,35 @@ def builds(pool, push=0.0, measured=None):
                 build = make_build(pool, pair, splash, off[:n], table, push, guide)
                 if build and build["sources"][splash] >= (4 if n == 3 else 3):
                     made.append(build)
+                    for second in COLORS:  # one answer or bomb of a fourth colour, when lands of other names and mana creatures already give it
+                        if second in pair + splash:
+                            continue
+                        more = [c for c in spells if not castable(c, pair + splash) and castable(c, pair + splash + second) and sum(not p & set(pair + splash) for p in c["pips"]) == 1
+                                and (c.get("interact", c["removal"]) or c["worth"] >= 59)]
+                        more.sort(key=lambda c: -round(c["worth"], 6))
+                        both = make_build(pool, pair, splash, off[:n] + more[:1], table, push, guide, second) if more else None
+                        if both:
+                            made.append(both)
     made.sort(key=lambda b: -b["score"])
     for b in made:  # a pair with no card of one colour is that one colour, whatever second colour was tried
         held = {c for card in b["deck"] if card not in b["extra"] for p in card["pips"] for c in p}
         b["name"] = "".join(dict.fromkeys(c for c in b["pair"] if c in held)) or b["pair"][0]
     seen = set()
-    made = [b for b in made if (b["name"], b["splash"]) not in seen and not seen.add((b["name"], b["splash"]))]
+    made = [b for b in made if (b["name"], b["splash"], b["second"]) not in seen and not seen.add((b["name"], b["splash"], b["second"]))]
     if not made:
         return []
     first = made[0]
     out = [first] + [b for b in made if b["name"] == first["name"] and bool(b["splash"]) != bool(first["splash"])][:1]
-    kinds = {(b["name"], bool(b["splash"])) for b in out}
-    for b in made:  # then the best of every other kind, in other colours first, so that three decks can be compared
-        if len(out) < 3 and (b["name"], bool(b["splash"])) not in kinds:
-            kinds.add((b["name"], bool(b["splash"])))
+    kinds = {(b["name"], bool(b["splash"]), bool(b["second"])) for b in out}
+    for b in made:  # then the best of every other kind (two splash colours are a kind too), so that three decks can be compared
+        if len(out) < 3 and (b["name"], bool(b["splash"]), bool(b["second"])) not in kinds:
+            kinds.add((b["name"], bool(b["splash"]), bool(b["second"])))
             out.append(b)
     return out
 
 def title(b):
     name = b.get("name", b["pair"])
-    return ("Mono " + name if len(name) == 1 else name) + (f" + {b['splash']}" if b["splash"] else "")
+    return ("Mono " + name if len(name) == 1 else name) + (f" + {b['splash']}{b.get('second', '')}" if b["splash"] else "")
 
 def number(x):
     return f"{x:.1f}".removesuffix(".0")
@@ -401,13 +465,17 @@ def report(found, index, push=0.0):
         group = [c["name"] for c in deck if low <= c["value"] <= high]
         out.append(f"MV {label} ({len(group)}): " + ", ".join(group))
     out += ["", "LANDS: " + ", ".join([f"{n} {NAMES[c]}" for c, n in b["basics"].items() if n] + [c["name"] for c in b["special"]])]
+    if b.get("left"):
+        out.append("Lands left out: " + ", ".join(b["left"]) + ". Only coloured mana is counted, not what else a land does: keeping one is your call.")
+    if any(c.get("worlds") for c in deck):
+        out.append(f"Differently named lands: {len({NAMES[c] for c, n in b['basics'].items() if n} | {c['name'] for c in b['special']})} (for: " + ", ".join(c["name"] for c in deck if c.get("worlds")) + ")")
     for c in b["basics"]:
         mine = [x for x in deck if any(c in p for p in x["pips"])]
         hard = min(mine, key=lambda x: castable_share(x, b["sources"], b["lands"]), default=None)
         if hard:
             out.append(f"{NAMES[c]} sources: {number(b['sources'][c])} | hardest: {hard['name']}, {castable_share(hard, b['sources'], b['lands']):.0%} on curve")
-    if len(deck) + b["lands"] < 40:
-        out.append(f"Only {len(deck)} playables: add {40 - b['lands'] - len(deck)} more cards by hand.")
+    if b["lands"] > 17:
+        out.append(f"Only {len(deck)} playables in these colours: {b['lands'] - 17} more basic lands fill the deck to 40. Swap them for playables as you get them.")
     shape = b["guide"].get("shape", {}).get(b["pair"])
     if shape:
         out.append(f"Strong {b['pair']} decks: {shape['usual']:.0f} creatures and {shape['lands']:.1f} lands on average ({shape['decks']:,} decks)")

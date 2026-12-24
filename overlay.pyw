@@ -1,5 +1,5 @@
 """Vexisto Companion: reads MTG Arena's Player.log and ranks the current pack with pod and 17lands data."""
-import argparse, csv, ctypes, glob, json, os, re, sqlite3, sys, threading, time, zlib, tkinter as tk
+import argparse, csv, ctypes, glob, json, os, re, sqlite3, sys, textwrap, threading, time, zlib, tkinter as tk
 from tkinter import font as tkfont, ttk, filedialog, messagebox, simpledialog
 import advisor, arena_art, collections, images, mulligan, multiprocessing, queue, random, shutil, traceback, updater, winstart, onscreen, selfupdate, userguide, tray
 
@@ -314,6 +314,7 @@ class Cards:
                                  "types": set(types.split(",")),
                                  "gih": num(d.get("gih_wr")), "pod": num(d.get("pod_pick") or d.get("l17_pick")),
                                  "removal": self.kind(grp) != "Land" and bool(advisor.REMOVAL.search(text)),
+                                 "interact": self.kind(grp) != "Land" and bool(advisor.REMOVAL.search(text) or advisor.INTERACT.search(text)), "piece": advisor.piece(text), "worlds": "differently named lands" in text,
                                  "basic": name in advisor.NAMES.values(), "fix": advisor.fixing(text),
                                  "set": code, "key": front(name),
                                  "again": self.extra.get(code, {}).get("again", {}).get(front(name), self.measured.get(code, {}).get("copies", {}).get("groups", {}).get(advisor.group_of(self.kind(grp), value))),
@@ -630,12 +631,19 @@ class View:
         self.app, self.box = app, tk.Frame(window, bg=DARK)
         self.head = tk.Frame(self.box, bg=DARK)
         self.head.pack(fill="x")
-        side, self.body = tk.Frame(self.head, bg=DARK), tk.Frame(self.box, bg=DARK)
+        side = tk.Frame(self.head, bg=DARK)
         side.pack(side="left")
+        self.canvas = tk.Canvas(self.box, bg=DARK, highlightthickness=0, width=1, height=1)  # a list longer than the rows chosen in the menu scrolls inside it
+        self.canvas.pack(fill="both")
+        self.inner = tk.Frame(self.canvas, bg=DARK)
+        self.item = self.canvas.create_window(0, 0, window=self.inner, anchor="nw")
+        self.body = tk.Frame(self.inner, bg=DARK)
         self.body.pack(fill="both")
+        self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfigure(self.item, width=e.width))
+        window.bind("<MouseWheel>", self.wheel, add="+")  # the wheel anywhere on the window: several lists can share it, only the one on show moves
         self.strut = tk.Frame(self.box, bg=DARK, width=1, height=1)
         self.strut.pack()
-        self.parts, self.small = [self.body], False
+        self.parts, self.small = [self.canvas], False
         self.title, self.rows, self.buttons, self.shape = Rows(app, side), Rows(app, self.body), {}, None
         self.line = self.rows.line
 
@@ -666,9 +674,20 @@ class View:
         if not small:
             self.rows.begin()
 
+    def wheel(self, event):
+        if self.box.winfo_manager() and not self.small and self.canvas.winfo_height() < self.inner.winfo_reqheight():
+            self.canvas.yview_scroll(-1 if event.delta > 0 else 1, "units")
+
     def end(self):
         if not self.small:
             self.rows.end()
+            self.inner.update_idletasks()
+            width, height = self.inner.winfo_reqwidth(), self.inner.winfo_reqheight()
+            row = next((r.winfo_reqheight() for r in self.rows.rows if r.packed), 18)
+            limit = getattr(self.app, "list_rows", None) and self.app.list_rows.get() * row  # 0 = no limit
+            self.canvas.config(width=width, height=min(height, limit) if limit else height, scrollregion=(0, 0, width, height), yscrollincrement=3 * row)
+            if not limit or height <= limit:
+                self.canvas.yview_moveto(0)
         self.box.update_idletasks()
         if self.box.winfo_reqwidth() > int(self.strut.cget("width")):
             self.strut.config(width=self.box.winfo_reqwidth())
@@ -786,7 +805,14 @@ class App:
         self.news, self.updating, self.asked, self.tried = "", False, False, set()
         self.push = tk.BooleanVar(value=saved.get("prefer_splash", False))
         self.copies = tk.BooleanVar(value=saved.get("copies_cost", True))
-        advisor.COPIES = self.copies.get()
+        self.needs, self.weigh, self.pieces = (tk.BooleanVar(value=saved.get(k, True)) for k in ("pick_needs", "weigh_splash", "pieces"))
+        self.why_on = tk.BooleanVar(value=saved.get("slim_why", True))
+        self.cols_on = tk.BooleanVar(value=saved.get("track_heads", False))
+        self.side_on, self.side_open = tk.BooleanVar(value=saved.get("track_side", True)), False
+        self.strict = tk.BooleanVar(value=saved.get("strict", False))  # tournament mode by hand, whatever name Arena gives the event
+        self.list_rows = tk.IntVar(value=saved.get("list_rows", 24))  # longest Slim list in rows, then the mouse wheel scrolls it; 0 = no limit
+        self.slim_why = ""
+        advisor.COPIES, advisor.NEEDS, advisor.SPLASH, advisor.PIECES = self.copies.get(), self.needs.get(), self.weigh.get(), self.pieces.get()
         self.autoupdate = tk.BooleanVar(value=saved.get("autoupdate", True))
         self.autocheck = tk.BooleanVar(value=saved.get("autocheck", True))  # newer program: look at the start, then every 3 hours
         self.releases, self.release, self.offered = queue.Queue(), None, 0
@@ -805,6 +831,7 @@ class App:
         self.slim = tk.BooleanVar(value=saved.get("slim", False))
         self.keep_all = tk.BooleanVar(value=saved.get("keep_all", False))
         self.plates_on = tk.BooleanVar(value=saved.get("plates", True))
+        self.tag_on = tk.BooleanVar(value=saved.get("tag", True))
         self.deck_view = tk.StringVar(value=saved.get("deck_view", "auto"))
         self.bottom, self.checked = saved.get("bottom", True), None  # layout found last time; pack already checked, when, how often
         self.fixes = saved.get("fixes", {})  # my alignment of the numbers, one for each Arena layout
@@ -956,7 +983,11 @@ class App:
         menu.add_radiobutton(label="Pictures: real cards (Scryfall)", value=True, variable=self.real, command=self.source)
         menu.add_radiobutton(label="Pictures: built from Arena's files (no download)", value=False, variable=self.real, command=self.source)
         menu.add_checkbutton(label="Prefer splash (+1 point)", variable=self.push, command=lambda: self.showing("Deck") and self.deck())
+        menu.add_checkbutton(label="Tournament mode always on (no pick, deck or mulligan advice)", variable=self.strict, command=self.set_copies)
         menu.add_checkbutton(label="More copies of a card count less", variable=self.copies, command=self.set_copies)
+        menu.add_checkbutton(label="Pick: count creatures and answers you already have", variable=self.needs, command=self.set_copies)
+        menu.add_checkbutton(label="Pick: weigh a splash by its sources", variable=self.weigh, command=self.set_copies)
+        menu.add_checkbutton(label="Sources: count Planet makers as half a source", variable=self.pieces, command=self.set_copies)
         menu.add_command(label="Prepare all card images", command=self.preload)
         menu.add_command(label="Choose MTGA folder...", command=self.choose_folder)
         menu.add_command(label="Check setup", command=self.check_setup)
@@ -987,8 +1018,16 @@ class App:
         slim = tk.Menu(menu, tearoff=False)
         slim.add_checkbutton(label="On", variable=self.slim, command=self.set_slim)
         slim.add_checkbutton(label="Ratings on Arena's cards", variable=self.plates_on, command=self.draw_slim)
+        slim.add_checkbutton(label="'Suggested' label on the suggested card", variable=self.tag_on, command=self.draw_slim)
+        slim.add_checkbutton(label="Reason for the suggestion", variable=self.why_on, command=self.draw_slim)
         slim.add_checkbutton(label="Deck list in Arena's deck builder", variable=self.deck_on, command=self.draw_slim)
         slim.add_checkbutton(label="Tracker during the games", variable=self.track_on, command=self.draw_slim)
+        slim.add_checkbutton(label="Column titles in the tracker", variable=self.cols_on, command=self.draw_slim)
+        slim.add_checkbutton(label="Sideboard in the tracker", variable=self.side_on, command=self.draw_slim)
+        longest = tk.Menu(slim, tearoff=False)
+        for rows in (12, 18, 24, 30, 0):
+            longest.add_radiobutton(label=f"{rows} rows, then scroll with the mouse wheel" if rows else "No limit", value=rows, variable=self.list_rows, command=self.relist)
+        slim.add_cascade(label="Longest list", menu=longest)
         slim.add_checkbutton(label="Opponent's cards during the games", variable=self.panels["opponent"].on, command=self.draw_slim)
         slim.add_checkbutton(label="Instants the opponent could have", variable=self.panels["tricks"].on, command=self.draw_slim)
         slim.add_checkbutton(label="Card preview when pointing at a name", variable=self.hover_on)
@@ -1673,7 +1712,7 @@ class App:
     def blocked(self):
         """True when the draft on screen is not one of the allowed events."""
         record = self.log.history.get(self.chosen or self.log.draft_id, {})
-        return not ALLOWED.match(record.get("event") or self.log.event)
+        return self.strict.get() or not ALLOWED.match(record.get("event") or self.log.event)
 
     def show(self):
         pack, pack_no, pick_no, pool, taken = self.view()
@@ -1825,7 +1864,9 @@ class App:
         rows, gone, first, lead, pack_no, pick_no, pool, off = self.slim_news
         event = self.log.history.get(self.chosen or self.log.draft_id, {}).get("event") or self.log.event
         rows = sorted(rows, key=lambda r: self.cards.order(r["grp"]))
-        score = {} if off else {i: value for value, i, _ in advisor.rank([self.cards.info(r["grp"]) for r in rows], [self.cards.info(g) for g in pool], pick_no, len(pool))}
+        ranked = [] if off else advisor.rank([self.cards.info(r["grp"]) for r in rows], [self.cards.info(g) for g in pool], pick_no, len(pool))
+        score = {i: value for value, i, _ in ranked}
+        self.slim_why = ", ".join(w for w in ranked[0][2] if not w.startswith(("GIH", "no GIH", "usually pick"))) if ranked and self.why_on.get() else ""
         best = sorted(score, key=score.get, reverse=True)
         top = best[:2 if event.startswith("PickTwo") else 1]
         self.labels, lines = [], []
@@ -1841,7 +1882,7 @@ class App:
         over = bool(self.slim.get() and self.plates_on.get() and live and place and not self.away())
         if over:
             self.recognise(place, (pack_no, pick_no), len(rows))
-            self.plates.draw(place, self.labels, self.bottom, self.fixes.get("bottom" if self.bottom else "right"))
+            self.plates.draw(place, self.labels, self.bottom, self.fixes.get("bottom" if self.bottom else "right"), self.tag_on.get())
             self.plates.clear_zoom(self.keep_all.get())
         elif self.plates.aligning:
             self.plates.align(False)
@@ -1855,7 +1896,7 @@ class App:
             return
         waiting = self.waiting()
         lines.sort(key=lambda x: -x[0])  # best first
-        state = (waiting, pack_no, pick_no, lead, over, place and place[2], self.bottom, tuple(lines), tuple((r["card"], r["own"]) for r in gone), tuple(r["card"] for r in rows), first, self.slim_small, self.scale, off, self.plates.aligning)
+        state = (self.slim_why, waiting, pack_no, pick_no, lead, over, place and place[2], self.bottom, tuple(lines), tuple((r["card"], r["own"]) for r in gone), tuple(r["card"] for r in rows), first, self.slim_small, self.scale, off, self.plates.aligning)
         if state != self.slim_drawn:
             self.slim_drawn = state
             self.fill_slim(rows, lines, gone, first, lead, pack_no, pick_no, off)
@@ -1886,7 +1927,7 @@ class App:
         """The library during a game: a thin list, or one line with cards and lands left."""
         hand, out, theirs, library = self.log.match.snapshot()
         rows, size, lands = self.left_cards(hand, out, library)
-        state = ("track", self.track_small, self.scale, size, lands, tuple(rows))
+        state = ("track", self.track_small, self.scale, size, lands, tuple(rows), self.cols_on.get(), self.side_on.get(), self.side_open, tuple(self.log.match.side))
         if state != self.slim_drawn:
             self.slim_drawn = state
             self.fill_track(rows, size, lands)
@@ -1900,15 +1941,31 @@ class App:
         size = max(size, 1)
         view.button("close", "\u00d7", lambda: (self.track_on.set(False), self.closed_one()))
         view.button("small", "+" if self.track_small else "\u2013", small, padx=(6, 1))
-        view.begin([(f"{size} cards", "ui bold", "#ffd54a", 0, "left"), (f"  lands {lands} ({lands / size:.0%})", "ui", "#e6e6e6", 0, "left")], self.track_small)
+        deck = sum(r[4] for r in rows)  # cards left in the library / cards of the deck
+        view.begin([(f"{size}/{deck} cards" if deck else f"{size} cards", "ui bold", "#ffd54a", 0, "left"), (f"  lands {lands} ({lands / size:.0%})", "ui", "#e6e6e6", 0, "left")], self.track_small)
         if not self.track_small:
             cut = lambda name: name if len(name) < 23 else name[:21] + "\u2026"
+            if self.cols_on.get():
+                view.line([("Qty", "ui", "#6c6f76", 4, "left"), ("Name", "ui", "#6c6f76", 0, "left"), ("Draw%", "ui", "#6c6f76", 6, "right"), ("MV", "ui", "#6c6f76", 3, "right")])
             for land, value, card, left, copies, held, _ in rows:
-                mine = min(left + held, copies)  # still to be played: in the hand or in the library
+                mine = min(left, copies)  # still in the library: a card in the hand or already played is no longer in the deck
                 gone = "#5c5f66" if not mine else ""  # nothing left: the row stays, in grey
                 row = view.line([(f"{mine}/{copies}", "ui bold", gone or ("#ffd54a" if mine < copies else "#e6e6e6"), 4, "left"), (cut(card), "ui", gone or ("#9a9da3" if land else "#e6e6e6"), 0, "left"),
-                      (f"{left / size:.0%}" if left else "-", "ui", gone or "#9a9da3", 4, "right"), ("" if land else str(int(value)), "ui", "#6c6f76", 2, "right")])
+                      (f"{left / size:.0%}" if left else "-", "ui", gone or "#9a9da3", 6, "right"), ("" if land else str(int(value)), "ui", "#6c6f76", 3, "right")])
                 row.card = card
+            side = collections.Counter(self.cards.name(g) for g in self.log.match.side) if self.side_on.get() else {}
+            if side:  # like the deck above: one line, opened and closed with a click
+                def flip():
+                    self.side_open = not self.side_open
+                    self.draw_slim()
+                view.line([("\u25be" if self.side_open else "\u25b8", "ui bold", "#ffd54a", 4, "left"), ("Sideboard", "ui bold", "#ffd54a", 0, "left"), (str(sum(side.values())), "ui bold", "#ffd54a", 6, "right"), ("", "ui", "#6c6f76", 3, "right")],
+                          click=lambda: self.root.after_idle(flip))
+                grp = {self.cards.name(g): g for g in self.log.match.side}
+                for card in sorted(side, key=lambda n: (self.cards.kind(grp[n]) == "Land", self.cards.info(grp[n])["value"], n)) if self.side_open else ():
+                    land = self.cards.kind(grp[card]) == "Land"
+                    row = view.line([(str(side[card]), "ui bold", "#e6e6e6", 4, "left"), (cut(card), "ui", "#9a9da3" if land else "#e6e6e6", 0, "left"), ("", "ui", "#9a9da3", 6, "right"),
+                                     ("" if land else str(int(self.cards.info(grp[card])["value"])), "ui", "#6c6f76", 3, "right")])
+                    row.card = card
         view.end()
 
     def draw_foe(self, playing):
@@ -1943,7 +2000,7 @@ class App:
                     row = opponent.line([(str(copies), "ui bold", "#9a9da3", 2, "left"), (cut(name), "ui", "#9a9da3", 0, "left")])
                     row.card = name
         opponent.update(True, (tuple(sorted(seen.items())), hand, tuple(known), tuple(match.back), colors), [("Opponent", "ui bold", "#ff9f5a", 0, "left"), (f"  {colors or '-'}  hand {hand}" + (f" ({len(known)} known)" if known else ""), "ui", "#e6e6e6", 0, "left")], shown)
-        if not ALLOWED.match(match.event):  # tournament mode: no guesses
+        if self.strict.get() or not ALLOWED.match(match.event):  # tournament mode: no guesses
             tricks.update(False, None, (), None)
             return
         mana = [set("WUBRG") if cards.info(g)["fix"] == "any" or cards.name(g) == "Treasure" else set(cards.info(g)["makes"]) for g in ready if cards.kind(g) == "Land" or cards.name(g) == "Treasure"]
@@ -1990,8 +2047,16 @@ class App:
                 found.append((name, value, share))
         return sorted(found, key=lambda f: (-(f[2] or 0), f[1], f[0]))
 
+    def relist(self):
+        """Another longest list: every Slim list is drawn again."""
+        self.slim_drawn = None
+        for panel in self.panels.values():
+            panel.drawn = None
+        self.draw_slim()
+
     def set_copies(self):
-        advisor.COPIES = self.copies.get()
+        advisor.COPIES, advisor.NEEDS, advisor.SPLASH, advisor.PIECES = self.copies.get(), self.needs.get(), self.weigh.get(), self.pieces.get()
+        self.advised = ()
         self.redraw()
         self.draw_slim()
         if self.showing("Deck"):
@@ -1999,7 +2064,7 @@ class App:
 
     def draw_deck(self):
         """The suggested deck on Arena's deck builder; + and - against the deck saved with Done, the only one Arena writes in its log."""
-        pool, key = self.log.pool, (tuple(self.log.pool), self.build_no, self.push.get(), self.copies.get(), id(self.cards.measured.get("")), len(self.cards.measured))
+        pool, key = self.log.pool, (tuple(self.log.pool), self.build_no, self.push.get(), self.copies.get(), self.pieces.get(), id(self.cards.measured.get("")), len(self.cards.measured))
         if self.deck_cache[0] != key:
             chosen = {}
             self.ticked.clear()  # another draft or another build
@@ -2040,13 +2105,12 @@ class App:
                 view.buttons.pop(n).destroy()
         view.begin([("Deck", "ui bold", "#ffd54a", 0, "left")], self.deck_small, known)
         if not self.deck_columns:
-            holder = tk.Frame(view.box, bg=dark)
+            holder = tk.Frame(view.inner, bg=dark)  # inside the part that scrolls, above the list
             holder.pack(fill="both", padx=4, pady=(0, 3), before=view.body)
             for _ in range(3):
                 box = tk.Frame(holder, bg=dark)
                 box.pack(side="left", anchor="n", padx=(0, 8))
                 self.deck_columns.append(Rows(self, box, 0))
-            view.parts.insert(0, holder)
         if not self.deck_small:
             for rows_of in self.deck_columns:
                 rows_of.begin()
@@ -2139,6 +2203,9 @@ class App:
                 row = line([(text or "-", "ui bold", fore, back, 4, "left"), (cut(name), "ui bold" if best else "ui", "#111111" if best else "#e6e6e6", back if best else dark, 0, "left"),
                       (colors, "ui", "#111111" if best else "#9a9da3", back if best else dark, 0, "right")], back if best else dark)
                 row.card = name
+            if lines and self.slim_why and not self.waiting():  # why the marked card: what the advice added to the plain win rate
+                for part in textwrap.wrap("Why: " + self.slim_why, size + 8):
+                    line([(part, "ui", "#ffd54a", dark, 0, "left")])
             if gone:  # the rest of the pack as I saw it the first time: mine and what the others took
                 def group(title, color, cards, paint=dark, text="#e6e6e6"):
                     if cards:
@@ -2553,7 +2620,7 @@ class App:
         self.report(hand, 0, random.random() < 0.5, "Random hand from your last match deck")
 
     def report(self, hand, taken, on_play, title):
-        if not ALLOWED.match(self.log.match.event):
+        if self.strict.get() or not ALLOWED.match(self.log.match.event):
             hand, deck = [], []
         else:
             deck = [self.cards.info(g) for g in self.log.match.deck]
@@ -2563,7 +2630,7 @@ class App:
             text = title + "\n\n" + mulligan.advise([self.cards.info(g) for g in hand], deck, taken, on_play, not self.pics())
         else:
             text = "No match seen yet: start a game (Detailed Logs on) and the opening hand appears here."
-            if self.log.match.event and not ALLOWED.match(self.log.match.event):
+            if self.strict.get() or self.log.match.event and not ALLOWED.match(self.log.match.event):
                 text = why_blocked(self.log.match.event)
         self.mull_text.delete("1.0", "end")
         self.mull_text.insert("1.0", text)
@@ -2586,7 +2653,7 @@ class App:
                     self.open("Tracker", self.collapsed)
             if match.serial != self.mull_serial:  # new opening hand: show it
                 self.mull_serial = match.serial
-                if ALLOWED.match(match.event):
+                if not self.strict.get() and ALLOWED.match(match.event):
                     self.open("Mulligan", self.by_hand or self.slim.get())
             if match.playing != self.playing:
                 self.playing = match.playing
@@ -2639,8 +2706,8 @@ class App:
                 self.note_place(name)
         data = {"welcomed": self.welcomed, "agreed": TERMS if self.agreed else 0, "pictures": self.pictures.get(), "widths": {k: round(v) for k, v in self.widths.items()}, "size": self.size.get(),
                 "apart": [n for n in TABS if self.apart[n].get()], "places": {k: list(v) for k, v in self.places.items()}, "x": x, "y": y, "height": height, "alpha": round(self.alpha.get(), 2),
-                "order": self.sort.get(), "compact": self.compact.get(), "shrink": self.auto.get(), "mtga": self.folder, "autoupdate": self.autoupdate.get(), "autocheck": self.autocheck.get(), "real_cards": self.real.get(), "follow_arena": self.follow.get(), "prefer_splash": self.push.get(), "copies_cost": self.copies.get(),
-                "slim": self.slim.get(), "plates": self.plates_on.get(), "keep_all": self.keep_all.get(), "deck_view": self.deck_view.get(), "bottom": self.bottom, "slim_place": self.slim_place, "deck_place": self.deck_place, "deck_list": self.deck_on.get(), "track_place": self.track_place, "track_list": self.track_on.get(), "track_small": self.track_small, "hover": self.hover_on.get(), "pie": self.pie_on.get(), "panels": {n: p.data() for n, p in self.panels.items()}, "fixes": self.fixes, "anchors": self.anchors, "small": sorted(self.small)}
+                "order": self.sort.get(), "compact": self.compact.get(), "shrink": self.auto.get(), "mtga": self.folder, "autoupdate": self.autoupdate.get(), "autocheck": self.autocheck.get(), "real_cards": self.real.get(), "follow_arena": self.follow.get(), "prefer_splash": self.push.get(), "copies_cost": self.copies.get(), "pick_needs": self.needs.get(), "weigh_splash": self.weigh.get(), "pieces": self.pieces.get(), "slim_why": self.why_on.get(), "track_heads": self.cols_on.get(), "track_side": self.side_on.get(), "list_rows": self.list_rows.get(), "strict": self.strict.get(),
+                "slim": self.slim.get(), "plates": self.plates_on.get(), "tag": self.tag_on.get(), "keep_all": self.keep_all.get(), "deck_view": self.deck_view.get(), "bottom": self.bottom, "slim_place": self.slim_place, "deck_place": self.deck_place, "deck_list": self.deck_on.get(), "track_place": self.track_place, "track_list": self.track_on.get(), "track_small": self.track_small, "hover": self.hover_on.get(), "pie": self.pie_on.get(), "panels": {n: p.data() for n, p in self.panels.items()}, "fixes": self.fixes, "anchors": self.anchors, "small": sorted(self.small)}
         if data != getattr(self, "saved", None) and self.root.winfo_height() > 1:
             self.saved = data
             with open(SETTINGS, "w") as f:

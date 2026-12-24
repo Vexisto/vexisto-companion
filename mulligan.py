@@ -12,6 +12,7 @@ class MatchReader:
         self.back = []  # opponent's cards I knew that went back into the library
         self.revealed = {}  # cards shown to me and still where they were: id -> (grpId, owner, zone)
         self.submitted = None
+        self.side = []  # the sideboard of the deck in play: in a draft, the rest of the pool
         self.event = ""  # Arena id of the match's event, e.g. PremierDraft_TRK_20261110
 
     def feed(self, line):
@@ -26,6 +27,7 @@ class MatchReader:
                 self.seat, self.zones, self.objects, self.hand, self.taken = seats[0], {}, {}, [], 0
                 self.cards, self.table = {}, {}
                 self.deck = m.get("connectResp", {}).get("deckMessage", {}).get("deckCards", self.deck)
+                self.side = m.get("connectResp", {}).get("deckMessage", {}).get("sideboardCards", self.side)
             game = m.get("gameStateMessage") or {}
             if game.get("type") == "GameStateType_Full":  # a new game of the match, or a new connection: nothing old is valid
                 self.table, self.revealed, self.back = {}, {}, []
@@ -63,11 +65,12 @@ class MatchReader:
             self.submitted = ""
         if self.submitted is not None:
             self.submitted += line
-            found = re.search(r'"deckCards":\s*\[([\d,\s]*)\]', self.submitted)
+            found, side = (re.search(r'"%s":\s*\[([\d,\s]*)\]' % key, self.submitted) for key in ("deckCards", "sideboardCards"))
             if found:
                 self.deck = [int(x) for x in re.findall(r"\d+", found.group(1))]
-                self.submitted = None
-            elif len(self.submitted) > 20000:
+            if side:
+                self.side = [int(x) for x in re.findall(r"\d+", side.group(1))]
+            if found and side or len(self.submitted) > 20000 or found and re.search(r"\}\s*\}", self.submitted[found.end():]):  # both lists read, or the message is over
                 self.submitted = None
 
     def returned(self, game):

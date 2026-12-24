@@ -174,10 +174,10 @@ class Plates:
         self.canvas.bind("<Button-1>", self.press)
         self.canvas.bind("<B1-Motion>", self.drag)
 
-    def draw(self, place, labels, bottom, fix=None):
-        """labels: (text, background, text colour, suggested) for every card of the pack in Arena's order; None = no number."""
+    def draw(self, place, labels, bottom, fix=None, tag=True):
+        """labels: (text, background, text colour, suggested) for every card of the pack in Arena's order; None = no number. tag: the small SUGGESTED label on the bottom edge."""
         self.fix = tuple(fix) if fix else (0, 0, 1, 1)
-        state = (tuple(place[:4]), tuple(labels), bottom, self.fix, self.aligning)
+        state = (tuple(place[:4]), tuple(labels), bottom, self.fix, self.aligning, tag)
         if state == self.drawn:
             return
         x, y, width, height = place[:4]
@@ -192,9 +192,10 @@ class Plates:
                 if best:  # the suggested card
                     edge = max(2, round(0.03 * w))
                     self.canvas.create_rectangle(left, top, left + w, top + h, outline="#ffd54a", width=edge, tags=f"card{i}")
-                    size = max(8, round(0.11 * w))
-                    self.canvas.create_rectangle(left + 0.12 * w, top - 0.8 * size, left + 0.88 * w, top + 0.6 * size, fill="#ffd54a", outline="#111111", tags=f"card{i}")
-                    self.canvas.create_text(left + w / 2, top - 0.1 * size, text="SUGGESTED", fill="#111111", font=("Segoe UI", -size, "bold"), tags=f"card{i}")
+                    if tag:  # small and on the bottom edge: the top edge and the middle stay free for Arena's own marks
+                        size = max(8, round(0.075 * w))
+                        self.canvas.create_rectangle(left + 0.23 * w, top + h - 0.75 * size, left + 0.77 * w, top + h + 0.75 * size, fill="#ffd54a", outline="#111111", tags=f"card{i}")
+                        self.canvas.create_text(left + w / 2, top + h, text="SUGGESTED", fill="#111111", font=("Segoe UI", -size, "bold"), tags=f"card{i}")
                 x1, x2, y1 = left + 0.63 * w, left + 0.98 * w, top + 0.10 * h
                 y2 = y1 + 0.2 * w
                 self.canvas.create_rectangle(x1, y1, x2, y2, fill=back, outline="#111111", tags=f"card{i}")
