@@ -13,6 +13,7 @@ class MatchReader:
         self.revealed = {}  # cards shown to me and still where they were: id -> (grpId, owner, zone)
         self.submitted = None
         self.side = []  # the sideboard of the deck in play: in a draft, the rest of the pool
+        self.between, self.past, self.match_id = False, {}, ""  # between two games of a match; opponent's cards of its earlier games (grpId -> most copies seen in one game)
         self.event = ""  # Arena id of the match's event, e.g. PremierDraft_TRK_20261110
 
     def feed(self, line):
@@ -29,8 +30,13 @@ class MatchReader:
                 self.deck = m.get("connectResp", {}).get("deckMessage", {}).get("deckCards", self.deck)
                 self.side = m.get("connectResp", {}).get("deckMessage", {}).get("sideboardCards", self.side)
             game = m.get("gameStateMessage") or {}
+            about = game.get("gameInfo") or {}
+            if about.get("matchID") and about["matchID"] != self.match_id:  # another match: nothing is known of this opponent
+                self.match_id, self.past, self.between = about["matchID"], {}, False
             if game.get("type") == "GameStateType_Full":  # a new game of the match, or a new connection: nothing old is valid
                 self.table, self.revealed, self.back = {}, {}, []
+                if about.get("stage") == "GameStage_Start":
+                    self.between = False
             for i in game.get("diffDeletedInstanceIds", []):
                 self.revealed.pop(i, None)
             for zone in game.get("zones", []):
@@ -48,8 +54,15 @@ class MatchReader:
             active = game.get("turnInfo", {}).get("activePlayer")
             if active and game.get("turnInfo", {}).get("turnNumber", 0) <= 1:
                 self.on_play = active == self.seat
-            if game.get("turnInfo", {}).get("turnNumber", 0) >= 1:
+            if game.get("turnInfo", {}).get("turnNumber", 0) >= 1 and not self.between:
                 self.playing = True
+            if about.get("matchState") == "MatchState_GameComplete" and not self.between:  # a game of the match is over: its cards are kept for the next ones
+                seen = {}
+                for grp in self.snapshot()[2] + list(self.back):
+                    seen[grp] = seen.get(grp, 0) + 1
+                for grp, copies in seen.items():
+                    self.past[grp] = max(self.past.get(grp, 0), copies)
+                self.between, self.playing = True, False
             if game.get("gameInfo", {}).get("matchState") == "MatchState_MatchComplete":
                 self.playing = self.running = False
             if m.get("type") == "GREMessageType_MulliganReq" and self.seat in seats:

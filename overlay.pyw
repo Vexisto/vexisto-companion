@@ -808,6 +808,7 @@ class App:
         self.needs, self.weigh, self.pieces = (tk.BooleanVar(value=saved.get(k, True)) for k in ("pick_needs", "weigh_splash", "pieces"))
         self.why_on = tk.BooleanVar(value=saved.get("slim_why", True))
         self.cols_on = tk.BooleanVar(value=saved.get("track_heads", False))
+        self.past_on = tk.BooleanVar(value=saved.get("foe_past", True))  # best of three: the opponent's cards of the earlier games stay listed
         self.side_on, self.side_open = tk.BooleanVar(value=saved.get("track_side", True)), False
         self.strict = tk.BooleanVar(value=saved.get("strict", False))  # tournament mode by hand, whatever name Arena gives the event
         self.list_rows = tk.IntVar(value=saved.get("list_rows", 24))  # longest Slim list in rows, then the mouse wheel scrolls it; 0 = no limit
@@ -1029,6 +1030,7 @@ class App:
             longest.add_radiobutton(label=f"{rows} rows, then scroll with the mouse wheel" if rows else "No limit", value=rows, variable=self.list_rows, command=self.relist)
         slim.add_cascade(label="Longest list", menu=longest)
         slim.add_checkbutton(label="Opponent's cards during the games", variable=self.panels["opponent"].on, command=self.draw_slim)
+        slim.add_checkbutton(label="Best of three: keep the opponent's cards of earlier games", variable=self.past_on, command=self.relist)
         slim.add_checkbutton(label="Instants the opponent could have", variable=self.panels["tricks"].on, command=self.draw_slim)
         slim.add_checkbutton(label="Card preview when pointing at a name", variable=self.hover_on)
         slim.add_checkbutton(label="Keep the numbers over the enlarged card too", variable=self.keep_all, command=self.draw_slim)
@@ -1849,6 +1851,12 @@ class App:
             self.list_mode, self.slim_drawn = mode, None
             self.slim_window.withdraw()
         self.draw_foe(self.slim.get() and not self.away() and not self.no_match())
+        if mode == "track" and self.log.match.between:  # sideboarding: the numbers are those of the game that is over
+            self.plates.show(False)
+            self.why_hidden = "between two games"
+            self.slim_window.withdraw()
+            self.slim_drawn = None
+            return
         if mode == "track":
             self.plates.show(False)
             self.why_hidden = "game being played"
@@ -1983,7 +1991,22 @@ class App:
         colors = {c for g in theirs for c in (cards.info(g)["makes"] if cards.info(g)["basic"] else {c for p in cards.info(g)["pips"] if len(p) == 1 for c in p})}
         colors = "".join(c for c in "WUBRG" if c in colors)
         cut = lambda name: name if len(name) < 23 else name[:21] + "\u2026"
+        between = match.between
+        past = match.past if self.past_on.get() else {}
+        old = {cards.name(g): (n, cards.kind(g) == "Land", cards.info(g)["value"]) for g, n in past.items()}
+        if between and not old:  # nothing to show while sideboarding
+            opponent.update(False, None, (), None)
+            tricks.update(False, None, (), None)
+            return
+        def earlier(color):
+            for name in sorted(old, key=lambda n: (*old[n][1:], n)):
+                copies, land, value = old[name]
+                row = opponent.line([(str(copies), "ui bold", color, 2, "left"), (cut(name), "ui", "#9a9da3" if land else "#e6e6e6", 0, "left"), ("" if land else str(int(value)), "ui", "#6c6f76", 2, "right")])
+                row.card = name
         def shown():
+            if between:
+                earlier("#ffb27a")
+                return
             if known:
                 opponent.line([(f"IN HAND, known ({len(known)} of {hand})", "ui bold", "#6fa8ff", 0, "left")])
                 for grp in sorted(known, key=lambda g: (cards.info(g)["value"], cards.name(g))):
@@ -1999,8 +2022,12 @@ class App:
                 for name, copies in sorted(collections.Counter(map(cards.name, match.back)).items()):
                     row = opponent.line([(str(copies), "ui bold", "#9a9da3", 2, "left"), (cut(name), "ui", "#9a9da3", 0, "left")])
                     row.card = name
-        opponent.update(True, (tuple(sorted(seen.items())), hand, tuple(known), tuple(match.back), colors), [("Opponent", "ui bold", "#ff9f5a", 0, "left"), (f"  {colors or '-'}  hand {hand}" + (f" ({len(known)} known)" if known else ""), "ui", "#e6e6e6", 0, "left")], shown)
-        if self.strict.get() or not ALLOWED.match(match.event):  # tournament mode: no guesses
+            if old:
+                opponent.line([("EARLIER GAMES", "ui bold", "#9a9da3", 0, "left")])
+                earlier("#9a9da3")
+        opponent.update(True, (tuple(sorted(seen.items())), hand, tuple(known), tuple(match.back), colors, between, tuple(sorted(old.items()))),
+                        [("Opponent", "ui bold", "#ff9f5a", 0, "left"), ("  seen in this match" if between else f"  {colors or '-'}  hand {hand}" + (f" ({len(known)} known)" if known else ""), "ui", "#e6e6e6", 0, "left")], shown)
+        if between or self.strict.get() or not ALLOWED.match(match.event):  # tournament mode: no guesses
             tricks.update(False, None, (), None)
             return
         mana = [set("WUBRG") if cards.info(g)["fix"] == "any" or cards.name(g) == "Treasure" else set(cards.info(g)["makes"]) for g in ready if cards.kind(g) == "Land" or cards.name(g) == "Treasure"]
@@ -2011,13 +2038,14 @@ class App:
         if len(known) >= hand:  # the whole hand is known (or empty): no guesses
             found = []
         def guesses():
+            whole = bool(hand) and len(known) >= hand  # every card of the opponent's hand has been shown to me: no guessing
+            if whole:
+                tricks.line([("All cards revealed", "ui bold", "#8fd19e", 0, "left")])
             for value, name in has:
                 row = tricks.line([("HAS", "ui bold", "#ff6b6b", 4, "left"), (cut(name), "ui bold", "#ffffff", 0, "left"), (str(int(value)), "ui", "#6c6f76", 2, "right")])
                 row.card = name
             if not found and not has:
-                tricks.line([("0: hand empty" if not hand else "0: you know the whole hand" if len(known) >= hand else "0: nothing payable from this set", "ui bold", "#8fd19e", 0, "left")])
-            elif not found:
-                tricks.line([("Nothing else: you know the whole hand", "ui", "#8fd19e", 0, "left")])
+                tricks.line([("Hand empty" if not hand else "Nothing castable with this mana" if whole else "0: nothing payable from this set", "ui" if whole else "ui bold", "#8fd19e", 0, "left")])
             for name, value, share in found[:9]:
                 row = tricks.line([("?" if share is None else f"{share:.0%}" if share >= 0.01 else "<1%", "ui bold", "#ffd54a" if (share or 0) >= 0.15 else "#e6e6e6", 4, "left"), (cut(name), "ui", "#e6e6e6", 0, "left"),
                              (str(int(value)), "ui", "#6c6f76", 2, "right")])
@@ -2706,7 +2734,7 @@ class App:
                 self.note_place(name)
         data = {"welcomed": self.welcomed, "agreed": TERMS if self.agreed else 0, "pictures": self.pictures.get(), "widths": {k: round(v) for k, v in self.widths.items()}, "size": self.size.get(),
                 "apart": [n for n in TABS if self.apart[n].get()], "places": {k: list(v) for k, v in self.places.items()}, "x": x, "y": y, "height": height, "alpha": round(self.alpha.get(), 2),
-                "order": self.sort.get(), "compact": self.compact.get(), "shrink": self.auto.get(), "mtga": self.folder, "autoupdate": self.autoupdate.get(), "autocheck": self.autocheck.get(), "real_cards": self.real.get(), "follow_arena": self.follow.get(), "prefer_splash": self.push.get(), "copies_cost": self.copies.get(), "pick_needs": self.needs.get(), "weigh_splash": self.weigh.get(), "pieces": self.pieces.get(), "slim_why": self.why_on.get(), "track_heads": self.cols_on.get(), "track_side": self.side_on.get(), "list_rows": self.list_rows.get(), "strict": self.strict.get(),
+                "order": self.sort.get(), "compact": self.compact.get(), "shrink": self.auto.get(), "mtga": self.folder, "autoupdate": self.autoupdate.get(), "autocheck": self.autocheck.get(), "real_cards": self.real.get(), "follow_arena": self.follow.get(), "prefer_splash": self.push.get(), "copies_cost": self.copies.get(), "pick_needs": self.needs.get(), "weigh_splash": self.weigh.get(), "pieces": self.pieces.get(), "slim_why": self.why_on.get(), "track_heads": self.cols_on.get(), "foe_past": self.past_on.get(), "track_side": self.side_on.get(), "list_rows": self.list_rows.get(), "strict": self.strict.get(),
                 "slim": self.slim.get(), "plates": self.plates_on.get(), "tag": self.tag_on.get(), "keep_all": self.keep_all.get(), "deck_view": self.deck_view.get(), "bottom": self.bottom, "slim_place": self.slim_place, "deck_place": self.deck_place, "deck_list": self.deck_on.get(), "track_place": self.track_place, "track_list": self.track_on.get(), "track_small": self.track_small, "hover": self.hover_on.get(), "pie": self.pie_on.get(), "panels": {n: p.data() for n, p in self.panels.items()}, "fixes": self.fixes, "anchors": self.anchors, "small": sorted(self.small)}
         if data != getattr(self, "saved", None) and self.root.winfo_height() > 1:
             self.saved = data

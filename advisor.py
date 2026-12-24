@@ -141,9 +141,9 @@ def splash_loss(card, pool, lead):
     return (1 - share) * max(card["worth"] - STUCK, 0.0) + 0.75 + max(0, waiting - 1), sources
 
 def rank(pack, pool, pick_no, taken):
-    """[(points, index in pack, reasons)], best first. Value first; colours count more and more until about pack 3."""
+    """[(points, index in pack, reasons)], best first. Value first; colours count more and more, in full from pick 20 of the draft."""
     weight, lead = color_weights(pool), lead_pair(pool)
-    commit = max(0.0, min(1.0, (taken - 3) / 25))
+    commit = max(0.0, min(1.0, (taken - 3) / 17))  # was 25: a card of a colour you hardly have was still suggested halfway through pack 2
     creatures = sum(c["kind"] == "Creature" for c in pool)
     cheap = sum(c["kind"] == "Creature" and c["value"] <= 2 for c in pool)
     mine = [c for c in pool if c["kind"] != "Land" and castable(c, lead)] if len(lead) == 2 else []

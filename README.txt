@@ -96,6 +96,9 @@ Pick (gear menu, three switches): creatures and answers you already have, a spla
 the longest list in rows (then the mouse wheel scrolls it). Gear menu > Tournament mode always on: no pick, deck or mulligan advice whatever the event is called.
 LIMIT: for lands the builder counts coloured mana only. A special land that does something else (draws, makes a Planet, gives mana for a sacrifice) is left
 out even when it may be worth the slot: that is your call. The program helps the player, it does not replace them.
+Build 12: colours count in full from pick 20 of the draft (it was 28). Best of three: the tracker hides while you sideboard and the opponent's cards of the
+earlier games stay listed (Slim menu > Best of three: keep the opponent's cards of earlier games). When the opponent's whole hand has been shown, the
+"Could have" panel says All cards revealed and guesses nothing.
 Under "Pool" a grey line says where the numbers of the set come from and how fresh they are; gear menu > "Where the numbers come from" explains them.
 "More copies of a card count less" (gear menu, on at the start): the 2nd, 3rd and 4th copy of a card you already have lose some points, measured on 17Lands games (two copies in hand win less than twice one). Update data from 17Lands once to get the numbers per card.
 "points" = estimated win-rate points against the best build. Under one point, choose the deck you prefer.
