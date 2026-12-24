@@ -7,7 +7,8 @@ Free and unofficial, provided "as is", without warranty of any kind (MIT License
 like any program, it could cause problems on your computer. Download it only from github.com/Vexisto/vexisto-companion.
 You are responsible for how you use it, including for following the rules of Magic: The Gathering Arena and of any event you play in.
 Its numbers and suggestions are statistics and opinions, not guarantees. The author is not liable for any damage, loss, account action or result
-that comes from using it. What it does on your PC is listed at the end of this file. Credits and licences of others: THIRD-PARTY-NOTICES.txt.
+that comes from using it. The program shows these terms at the first start and works only after you press "I agree".
+What it does on your PC is listed at the end of this file. Credits and licences of others: THIRD-PARTY-NOTICES.txt.
 
 START
 1. Install Python 3.14 from python.org (keep "tcl/tk" and "py launcher" checked). Not 3.15 yet: the card image library is not ready for it.

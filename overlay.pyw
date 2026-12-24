@@ -134,6 +134,33 @@ DISCLAIMER = ("Vexisto Companion is a free, unofficial tool provided \"as is\", 
               "Its numbers and suggestions are statistics and opinions, not guarantees. The author is not liable for any damage, loss, account action "
               "or result that comes from using it.\n\nData: 17Lands public datasets (CC BY 4.0). Card pictures: Scryfall or your own Arena. Unofficial Fan Content permitted under the Fan Content Policy, not approved/endorsed by Wizards; portions of the materials used are property of Wizards of the Coast.\n\nFull licence and credits: LICENSE.txt and THIRD-PARTY-NOTICES.txt, in the program folder or on github.com/Vexisto/vexisto-companion.")
 
+TERMS = 1  # raise it whenever the DISCLAIMER text changes in substance: everybody is then asked to agree again
+
+def agree_dialog(root):
+    """The terms with two buttons: True only after "I agree". Closing the window is a no."""
+    if messagebox.askyesno.__module__ != "tkinter.messagebox":
+        return True  # the automatic tests replace the message boxes: nobody is there to press a button
+    answer, win = [False], tk.Toplevel(root)
+    win.title(APP_NAME)
+    win.configure(bg="#1e1f22", padx=16, pady=12)
+    win.attributes("-topmost", True)
+    tk.Label(win, bg="#1e1f22", fg="#ffd54a", justify="left", anchor="w", font=("Segoe UI", 10, "bold"), wraplength=560,
+             text="Please read: you can use Vexisto Companion only if you agree.").pack(fill="x")
+    tk.Label(win, bg="#1e1f22", fg="#e6e6e6", justify="left", anchor="w", font=("Segoe UI", 9), wraplength=560, text=DISCLAIMER).pack(fill="x", pady=(8, 12))
+    row = tk.Frame(win, bg="#1e1f22")
+    row.pack(fill="x")
+    def choose(ok):
+        answer[0] = ok
+        win.destroy()
+    ttk.Button(row, text="I agree", command=lambda: choose(True)).pack(side="right")
+    ttk.Button(row, text="I do not agree (close the program)", command=lambda: choose(False)).pack(side="right", padx=8)
+    win.protocol("WM_DELETE_WINDOW", lambda: choose(False))
+    win.update_idletasks()
+    win.geometry(f"+{max(0, (win.winfo_screenwidth() - win.winfo_width()) // 2)}+{max(0, (win.winfo_screenheight() - win.winfo_height()) // 3)}")
+    win.grab_set()
+    root.wait_window(win)
+    return answer[0]
+
 def set_of(event):
     """Code of the set an event is drafted with, as in the names of the data files; empty if the name does not say."""
     if "cube" in event.lower():
@@ -767,7 +794,7 @@ class App:
         self.follow = tk.BooleanVar(value=saved.get("follow_arena", False))
         self.trace, self.traced = getattr(args, "trace", None), None
         self.welcomed = saved.get("welcomed", False)  # the guide was offered once
-        self.noticed = saved.get("noticed", False)  # the disclaimer was shown once
+        self.agreed = saved.get("agreed") == TERMS  # this version of the terms was accepted with the "I agree" button
         self.arena, self.looked = winstart.arena_running(), time.time()
         self.collapsed, self.by_hand, self.full_height = False, False, saved.get("height", 500)
         self.anchors, self.corner, self.moving = saved.get("anchors", {}), None, None  # where each one-line window was left; Arena seen last; window being dragged
@@ -885,10 +912,10 @@ class App:
             self.hide()  # started with Windows: wait in the taskbar until Arena opens
         elif self.problems():
             root.after(800, self.check_setup)
-        if not self.welcomed and not self.away():
+        if not self.agreed:
+            self.terms_job = root.after(600, self.terms)  # everybody, once for each version of the terms: nothing else is asked or offered before
+        elif not self.welcomed and not self.away():
             root.after(1500, self.welcome)
-        elif not self.noticed and not self.away():
-            root.after(1500, self.notice)  # who already used an older build sees the disclaimer once
         if self.follow.get():
             self.startup(True)  # the folder or Python may have moved
 
@@ -2390,13 +2417,20 @@ class App:
                                                      + ([self.news] if self.news else [])), parent=self.root)
 
     def notice(self):
-        self.noticed = True
         messagebox.showinfo(APP_NAME, DISCLAIMER, parent=self.root)
 
+    def terms(self):
+        """The terms must be accepted once; a no, or closing them, closes the program and they come back at the next start."""
+        self.agreed = agree_dialog(self.root)
+        if not self.agreed:
+            return self.close()
+        self.remember()
+        if not self.welcomed and not self.away():
+            self.welcome()
+
     def welcome(self):
-        """Once, the first time the program is opened: the disclaimer, the choice about program updates, then the guide."""
+        """Once, the first time the program is opened: the choice about program updates, then the guide."""
         self.welcomed = True
-        self.notice()
         self.autocheck.set(messagebox.askyesno(APP_NAME, "Look for a newer version of the program by itself, at the start and every 3 hours?\n\n"
                                                "It only asks GitHub which build is the latest. Nothing is ever installed without asking you first, "
                                                "and you can change this choice in the gear menu (Look for program updates automatically).", parent=self.root))
@@ -2603,7 +2637,7 @@ class App:
         for name in TABS:
             if self.apart[name].get():
                 self.note_place(name)
-        data = {"welcomed": self.welcomed, "noticed": self.noticed, "pictures": self.pictures.get(), "widths": {k: round(v) for k, v in self.widths.items()}, "size": self.size.get(),
+        data = {"welcomed": self.welcomed, "agreed": TERMS if self.agreed else 0, "pictures": self.pictures.get(), "widths": {k: round(v) for k, v in self.widths.items()}, "size": self.size.get(),
                 "apart": [n for n in TABS if self.apart[n].get()], "places": {k: list(v) for k, v in self.places.items()}, "x": x, "y": y, "height": height, "alpha": round(self.alpha.get(), 2),
                 "order": self.sort.get(), "compact": self.compact.get(), "shrink": self.auto.get(), "mtga": self.folder, "autoupdate": self.autoupdate.get(), "autocheck": self.autocheck.get(), "real_cards": self.real.get(), "follow_arena": self.follow.get(), "prefer_splash": self.push.get(), "copies_cost": self.copies.get(),
                 "slim": self.slim.get(), "plates": self.plates_on.get(), "keep_all": self.keep_all.get(), "deck_view": self.deck_view.get(), "bottom": self.bottom, "slim_place": self.slim_place, "deck_place": self.deck_place, "deck_list": self.deck_on.get(), "track_place": self.track_place, "track_list": self.track_on.get(), "track_small": self.track_small, "hover": self.hover_on.get(), "pie": self.pie_on.get(), "panels": {n: p.data() for n, p in self.panels.items()}, "fixes": self.fixes, "anchors": self.anchors, "small": sorted(self.small)}

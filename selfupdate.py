@@ -1,7 +1,7 @@
 """Program update from the public repository, installed only after the player's yes. Data and settings are never touched."""
 import hashlib, json, os, re, shutil, subprocess, sys, tempfile, urllib.request
 
-BUILD = 9  # raised by make_release.py at every published version
+BUILD = 10  # raised by make_release.py at every published version
 BASE = "https://raw.githubusercontent.com/Vexisto/vexisto-companion/main/"
 ALLOWED = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_ ]*\.(py|pyw|bat)")  # code only, plain names: no data, icon or folders
 KEPT = ("COPY", "EDITION")  # lines of overlay.pyw that say whose copy this is
