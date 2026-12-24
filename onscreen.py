@@ -1,6 +1,29 @@
 """Ratings drawn over the cards of Arena's draft screen: where Arena's window is, where its cards are, a window that lets every click through.
-Card positions: 17-buddy (c) 2026 Filippo Favali, https://github.com/ratek-20/17-buddy, and 24spells Draft Overlay,
-https://github.com/24spells/draft-overlay, both MIT License (permission to use, copy, modify and distribute; provided "as is", without warranty)."""
+Card positions come from 17-buddy, https://github.com/ratek-20/17-buddy, and 24spells Draft Overlay, https://github.com/24spells/draft-overlay,
+both under the MIT License, whose notice follows in full as it asks.
+
+MIT License
+
+Copyright (c) 2026 Filippo Favali
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+"""
 import ctypes, os, sys, tkinter as tk
 from ctypes import wintypes
 WINDOWS = sys.platform == "win32"

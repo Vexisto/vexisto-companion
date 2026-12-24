@@ -125,6 +125,15 @@ num = lambda v: float(v) if v not in (None, "") else None
 ALLOWED = re.compile(r"(?!.*[Cc][Uu][Bb][Ee])(QuickDraft|PremierDraft|TradDraft|PickTwoDraft|PickTwoTradDraft)_")  # anything else may be a tournament; a cube is never advised
 CUBE = "cube_-_powered"  # the only cube 17Lands data is taken for, so far
 
+DISCLAIMER = ("Vexisto Companion is a free, unofficial tool provided \"as is\", without warranty of any kind (MIT License).\n\n"
+              "Running it is your own choice and at your own risk: like any program, it could cause problems on your computer. "
+              "Download it only from github.com/Vexisto/vexisto-companion.\n\n"
+              "What it does on your PC: it reads Arena's log and card database, writes only in its own data folder, downloads statistics (17Lands), "
+              "card pictures (Scryfall), two Python libraries at the first start (Pillow, UnityPy) and, only if you say yes each time, its own updates (GitHub).\n\n"
+              "You are responsible for how you use it, including for following the rules of Magic: The Gathering Arena and of any event you play in. "
+              "Its numbers and suggestions are statistics and opinions, not guarantees. The author is not liable for any damage, loss, account action "
+              "or result that comes from using it.\n\nData: 17Lands public datasets (CC BY 4.0). Card pictures: Scryfall or your own Arena. Unofficial Fan Content permitted under the Fan Content Policy, not approved/endorsed by Wizards; portions of the materials used are property of Wizards of the Coast.\n\nFull licence and credits: LICENSE.txt and THIRD-PARTY-NOTICES.txt, in the program folder or on github.com/Vexisto/vexisto-companion.")
+
 def set_of(event):
     """Code of the set an event is drafted with, as in the names of the data files; empty if the name does not say."""
     if "cube" in event.lower():
@@ -309,6 +318,17 @@ class Cards:
     def look_at(self, code):
         if code != self.focus:
             self.focus, self.details = code, {}  # what was worked out with the numbers of another set
+
+    def source(self):
+        """One line on where the numbers of the set on screen come from, and how fresh they are."""
+        code = self.focus
+        if not code:
+            return ""
+        if code not in self.sets:
+            return f"Not enough data for {code.upper()} yet: 17Lands publishes the public data about 3 weeks after a set is released. Until then the cards have no numbers."
+        games, path = self.measured.get(code, {}).get("games"), newest(f"{code}_cards.csv")
+        day = time.strftime("%d %b %Y", time.localtime(os.path.getmtime(path))).lstrip("0") if os.path.exists(path) else ""
+        return "Numbers: 17Lands, GIH% = win rate with the card in hand" + (f" | {code.upper()}: {games:,} games" if games else f" | {code.upper()}") + (f" | data of {day}" if day else "")
 
     def stats(self, name):
         for code in self.by_focus():
@@ -747,6 +767,7 @@ class App:
         self.follow = tk.BooleanVar(value=saved.get("follow_arena", False))
         self.trace, self.traced = getattr(args, "trace", None), None
         self.welcomed = saved.get("welcomed", False)  # the guide was offered once
+        self.noticed = saved.get("noticed", False)  # the disclaimer was shown once
         self.arena, self.looked = winstart.arena_running(), time.time()
         self.collapsed, self.by_hand, self.full_height = False, False, saved.get("height", 500)
         self.anchors, self.corner, self.moving = saved.get("anchors", {}), None, None  # where each one-line window was left; Arena seen last; window being dragged
@@ -866,6 +887,8 @@ class App:
             root.after(800, self.check_setup)
         if not self.welcomed and not self.away():
             root.after(1500, self.welcome)
+        elif not self.noticed and not self.away():
+            root.after(1500, self.notice)  # who already used an older build sees the disclaimer once
         if self.follow.get():
             self.startup(True)  # the folder or Python may have moved
 
@@ -916,6 +939,8 @@ class App:
         menu.add_checkbutton(label="Update data automatically", variable=self.autoupdate)
         menu.add_checkbutton(label="Open and close with Arena", variable=self.follow, command=self.set_follow)
         menu.add_command(label="How to use", command=self.how_to)
+        menu.add_command(label="Where the numbers come from", command=self.about_numbers)
+        menu.add_command(label="Disclaimer and credits", command=self.notice)
         menu.add_command(label="Check for program update...", command=self.program_update)
         menu.add_checkbutton(label="Look for program updates automatically", variable=self.autocheck)
         menu.add_command(label="Quit overlay", command=self.close)
@@ -978,12 +1003,14 @@ class App:
         self.picker = ttk.Combobox(nav, font=self.fonts["ui"], state="readonly", width=10, postcommand=self.list_drafts)
         self.picker.pack(side="left", fill="x", expand=True, padx=(0, 6))
         self.picker.bind("<<ComboboxSelected>>", lambda _: self.choose(self.picker.current()))
-        self.status, self.summary, self.hint = (ttk.Label(page, anchor="w") for _ in range(3))
+        self.status, self.summary, self.hint, self.origin = (ttk.Label(page, anchor="w") for _ in range(4))
         self.status.pack(fill="x", padx=6, pady=(3, 0))
         self.summary.pack(fill="x", padx=6)
+        self.origin.config(foreground="#8a8f98")
+        self.origin.pack(fill="x", padx=6)
         self.hint.config(foreground="#ffd54a", font=self.fonts["text bold"])
         self.hint.pack(fill="x", padx=6)
-        for label in (self.status, self.summary, self.hint):
+        for label in (self.status, self.summary, self.hint, self.origin):
             label.bind("<Configure>", lambda e: e.widget.config(wraplength=e.width))
         self.tree = ttk.Treeview(page, columns=[c[0] for c in COLS], show="headings")
         for key, text, _ in COLS:
@@ -1684,6 +1711,7 @@ class App:
         self.draw_slim(rows, gone, first, lead, pack_no, pick_no, pool, off)
         have = [self.cards.kind(g) for g in pool]
         self.summary.config(text="Pool: " + (", ".join(f"{title.lower()} {have.count(k)}" for k, title in KINDS if k in have) or "-"))
+        self.origin.config(text=self.cards.source())
 
     def set_slim(self):
         """Slim view: numbers on Arena's cards and the small windows; the main window becomes its name and the switch.
@@ -2361,12 +2389,29 @@ class App:
         messagebox.showinfo(APP_NAME, "\n".join(([f"Personal copy for {COPY}", ""] if COPY else []) + (self.problems() or ["Arena and its log: OK."]) + [f"Program build: {selfupdate.BUILD}", f"Data folder: {DATA}", f"Numbers on the cards: {getattr(self, 'why_hidden', 'Slim view is off')}", ""] + dates
                                                      + ([self.news] if self.news else [])), parent=self.root)
 
+    def notice(self):
+        self.noticed = True
+        messagebox.showinfo(APP_NAME, DISCLAIMER, parent=self.root)
+
     def welcome(self):
-        """Once, the first time the program is opened: offers the guide."""
+        """Once, the first time the program is opened: the disclaimer, the choice about program updates, then the guide."""
         self.welcomed = True
+        self.notice()
+        self.autocheck.set(messagebox.askyesno(APP_NAME, "Look for a newer version of the program by itself, at the start and every 3 hours?\n\n"
+                                               "It only asks GitHub which build is the latest. Nothing is ever installed without asking you first, "
+                                               "and you can change this choice in the gear menu (Look for program updates automatically).", parent=self.root))
         if messagebox.askyesno(APP_NAME, "Welcome to Vexisto Companion!\n\nOpen the guide now? It explains everything, in Italian and in English."
                                "\n\nYou find it again whenever you want: gear menu > How to use.", parent=self.root):
             self.how_to()
+
+    def about_numbers(self):
+        messagebox.showinfo(APP_NAME, "GIH% is the share of games won when the card was in the opening hand or drawn. 17L is the average pick. "
+                            "Both come from the 17Lands public datasets (17lands.com/public_datasets, CC BY 4.0), worked out on this PC.\n\n"
+                            "The suggested pick and deck start from GIH% and adjust it: your colours, how often strong players put the card in the deck, "
+                            "copies you already have. So the suggestion is not always the highest GIH%.\n\n"
+                            "GIH% has limits: it likes cards that shine in long games and is a little hard on cheap cards of fast decks.\n\n"
+                            "New sets: 17Lands publishes the public data about 3 weeks after release. Until then the cards have no numbers.\n\n"
+                            + (self.cards.source() or "Open a draft to see the data of its set."), parent=self.root)
 
     def how_to(self):
         try:
@@ -2558,7 +2603,7 @@ class App:
         for name in TABS:
             if self.apart[name].get():
                 self.note_place(name)
-        data = {"welcomed": self.welcomed, "pictures": self.pictures.get(), "widths": {k: round(v) for k, v in self.widths.items()}, "size": self.size.get(),
+        data = {"welcomed": self.welcomed, "noticed": self.noticed, "pictures": self.pictures.get(), "widths": {k: round(v) for k, v in self.widths.items()}, "size": self.size.get(),
                 "apart": [n for n in TABS if self.apart[n].get()], "places": {k: list(v) for k, v in self.places.items()}, "x": x, "y": y, "height": height, "alpha": round(self.alpha.get(), 2),
                 "order": self.sort.get(), "compact": self.compact.get(), "shrink": self.auto.get(), "mtga": self.folder, "autoupdate": self.autoupdate.get(), "autocheck": self.autocheck.get(), "real_cards": self.real.get(), "follow_arena": self.follow.get(), "prefer_splash": self.push.get(), "copies_cost": self.copies.get(),
                 "slim": self.slim.get(), "plates": self.plates_on.get(), "keep_all": self.keep_all.get(), "deck_view": self.deck_view.get(), "bottom": self.bottom, "slim_place": self.slim_place, "deck_place": self.deck_place, "deck_list": self.deck_on.get(), "track_place": self.track_place, "track_list": self.track_on.get(), "track_small": self.track_small, "hover": self.hover_on.get(), "pie": self.pie_on.get(), "panels": {n: p.data() for n, p in self.panels.items()}, "fixes": self.fixes, "anchors": self.anchors, "small": sorted(self.small)}

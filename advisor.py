@@ -189,15 +189,16 @@ def choose_spells(cards, size, pair="", guide=None):
             deck[out], rest[add] = rest[add], deck[out]
     return deck, rest
 
-# 17Lands Premier Draft win rates, read 22 Dec 2026: two colours, the same two colours with a splash (1-3 cards), games of each
+# Win rates of each colour pair in the 17Lands public datasets (17lands.com/public_datasets, CC BY 4.0), worked out by updater.py on 24 Dec 2026:
+# two colours, the same two colours with a splash, games of each. Used only until "Update data" has measured them on this PC.
 PAIRS = {
-    "trk": {"WU": (54.3, 51.8, 11563, 6182), "UB": (50.5, 50.1, 15266, 7741), "BR": (58.3, 53.0, 54287, 7071), "RG": (57.5, 55.0, 39521, 27649),
-            "WG": (53.4, 52.5, 13472, 9270), "WB": (54.6, 51.5, 33663, 7487), "BG": (56.9, 56.5, 21488, 25209), "UG": (54.1, 55.6, 7532, 37775),
-            "UR": (56.1, 53.8, 21091, 7955), "WR": (56.6, 51.5, 29822, 4086)},
-    "fra": {"WU": (57.1, 55.5, 60844, 58503), "UB": (55.5, 55.1, 64257, 68908), "BR": (54.8, 51.9, 44930, 16605), "RG": (55.7, 54.4, 48003, 36089),
-            "WG": (54.5, 53.2, 45023, 35430), "WB": (54.0, 53.2, 18840, 14933), "BG": (54.0, 55.4, 21356, 38353), "UG": (51.1, 52.9, 11640, 26807),
-            "UR": (56.1, 54.0, 39776, 34888), "WR": (54.0, 51.5, 22539, 10828)}}
-USUAL_COST = -1.4  # both sets together: decks with a splash against decks without, in points
+    "trk": {"WU": (54.9, 51.6, 5204, 2576), "UB": (49.8, 50.8, 6753, 3347), "BR": (58.9, 53.9, 22968, 3051), "RG": (58.2, 56.0, 17299, 11883),
+            "WG": (54.0, 54.7, 5673, 3785), "WB": (55.1, 52.6, 13879, 3121), "BG": (57.7, 57.8, 9161, 9806), "UG": (55.4, 56.3, 3162, 15093),
+            "UR": (56.6, 54.3, 8780, 3544), "WR": (57.4, 54.4, 12532, 1768)},
+    "fra": {"WU": (57.9, 56.0, 27747, 25602), "UB": (56.2, 56.1, 30003, 31332), "BR": (55.3, 52.5, 19551, 7596), "RG": (56.4, 54.9, 22836, 16441),
+            "WG": (54.8, 53.6, 20066, 15953), "WB": (53.9, 53.6, 8852, 6815), "BG": (54.3, 55.9, 10173, 17491), "UG": (51.5, 53.5, 5230, 11988),
+            "UR": (56.6, 54.4, 18781, 15571), "WR": (54.5, 52.9, 10584, 4921)}}
+USUAL_COST = -1.5  # both sets together in the same public data: decks with a splash against decks without, players of the same level, in points
 SEEN = 0.38  # share of games in which one given card is drawn (about 15 cards out of 40)
 STUCK = 47.5  # a card you cannot cast counts like the worst cards of these sets (lowest 3% by GIH win rate: 47.9 TRK, 47.2 FRA)
 CURVE = (("1", 0, 1), ("2", 2, 2), ("3", 3, 3), ("4", 4, 4), ("5+", 5, 99))

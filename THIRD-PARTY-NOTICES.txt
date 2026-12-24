@@ -1,0 +1,40 @@
+Vexisto Companion: what it uses that belongs to others
+
+17Lands data
+Card and deck statistics are worked out on your PC from the 17Lands public datasets (https://www.17lands.com/public_datasets),
+released by 17Lands under the Creative Commons Attribution 4.0 licence (https://creativecommons.org/licenses/by/4.0/).
+The colour-pair table in advisor.py was worked out from the same datasets.
+This tool is not endorsed by 17Lands.
+
+Card pictures
+Card pictures are downloaded to your PC from Scryfall (https://scryfall.com) or built from the files of your own Arena. They are shown whole and unchanged.
+This tool is not endorsed by Scryfall.
+
+Magic: The Gathering
+Vexisto Companion is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards.
+Portions of the materials used are property of Wizards of the Coast. (c) Wizards of the Coast LLC.
+
+Card positions on Arena's draft screen (onscreen.py)
+From 17-buddy (https://github.com/ratek-20/17-buddy) and 24spells Draft Overlay (https://github.com/24spells/draft-overlay), both under this licence:
+
+MIT License
+
+Copyright (c) 2026 Filippo Favali
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

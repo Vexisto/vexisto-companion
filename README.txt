@@ -2,6 +2,13 @@ Vexisto Companion (draft overlay for MTG Arena) - by Vexisto
 Card data: 17Lands public datasets (https://www.17lands.com/public_datasets, CC BY 4.0), processed by this tool.
 Unofficial fan tool, not endorsed by Wizards of the Coast or 17Lands. Windows only.
 
+DISCLAIMER
+Free and unofficial, provided "as is", without warranty of any kind (MIT License: LICENSE.txt). Running it is your own choice and at your own risk:
+like any program, it could cause problems on your computer. Download it only from github.com/Vexisto/vexisto-companion.
+You are responsible for how you use it, including for following the rules of Magic: The Gathering Arena and of any event you play in.
+Its numbers and suggestions are statistics and opinions, not guarantees. The author is not liable for any damage, loss, account action or result
+that comes from using it. What it does on your PC is listed at the end of this file. Credits and licences of others: THIRD-PARTY-NOTICES.txt.
+
 START
 1. Install Python 3.14 from python.org (keep "tcl/tk" and "py launcher" checked). Not 3.15 yet: the card image library is not ready for it.
 2. In Arena: Options > Account > enable "Detailed Logs (Plugin Support)", then restart Arena.
@@ -75,12 +82,13 @@ HOW THE ADVICE WORKS
 "close to X" means the two cards are practically equal: choose yourself. Not tested on match results.
 Deck builds: each card counts for its value times the chance to have its colours (Karsten's calculation, on curve and two turns later); a card you
 cannot cast counts like the worst 3% of the set. Splash: 1-3 cards with one off-colour symbol, 3+ sources (4 for three cards), 7+ for each main colour,
-no 1-2 drops unless they are removal. Half of the real gap between splash and two-colour decks on 17Lands (FRA and TRK, 22 Dec 2026) is added.
+no 1-2 drops unless they are removal. Half of the real gap between splash and two-colour decks in the 17Lands public datasets (FRA and TRK, 24 Dec 2026) is added.
 Which cards: win rate plus what strong players (usual win rate 58% or more) really put in their decks of the same colours when they own the card.
 The overlay measures it on the 17Lands public games (files *_synergy.json), with the usual number of creatures, cheap spells and lands of those decks.
 How much it counts is decided by a test: it rebuilds strong decks it has never seen and keeps the weight that comes closest.
 "Often together" lists cards that strong decks combine more than chance; it is only a hint and does not change the estimate.
 "Prefer splash" (gear menu) adds one point to splash decks: a taste, not data.
+Under "Pool" a grey line says where the numbers of the set come from and how fresh they are; gear menu > "Where the numbers come from" explains them.
 "More copies of a card count less" (gear menu, on at the start): the 2nd, 3rd and 4th copy of a card you already have lose some points, measured on 17Lands games (two copies in hand win less than twice one). Update data from 17Lands once to get the numbers per card.
 "points" = estimated win-rate points against the best build. Under one point, choose the deck you prefer.
 
@@ -97,7 +105,7 @@ The overlay only reads Arena's log and card files; it never changes them, never 
 Slim view also reads where Arena's window and the mouse pointer are and, if the layout is on "recognise it", looks at Arena's window as described above.
 It writes only in its data folder (gear menu > Open data folder: settings, drafts, pictures, statistics) and sends nothing about you or your drafts. It connects to 17Lands (statistics) and
 Scryfall (card pictures; the gear menu can switch to pictures built from Arena's own files). 
-It asks GitHub for a newer program at the start and every 3 hours (gear menu > Look for program updates automatically turns this off).
+If you said yes at the first start, it asks GitHub for a newer program at the start and every 3 hours (gear menu > Look for program updates automatically changes this). It never installs an update without asking you.
 Only if you turn on "Open and close with Arena" (gear menu) it adds itself to your Windows startup programs.
 To remove it, turn that option off if you used it, choose Quit overlay, then delete the data folder and this one.
 Errors are written in red on the window and in the file error.log.
