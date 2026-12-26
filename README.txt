@@ -38,8 +38,8 @@ While Slim is on, nothing opens the whole window by itself. Opening it yourself 
 The whole window always opens inside one screen and sticks to a border when you let it go near it.
 A small number on each card of Arena's pack and a short list of the cards gone from it; the main window becomes one line.
 The number is the 17Lands GIH win rate, the same as in the table. A yellow border with the small word SUGGESTED on its bottom edge marks the suggested card, a green number the cards nearly as good (within
-1.5 points). The suggestion also counts your colours, how early the card is usually taken, removal and the creatures you need, so it is not always the highest
-number. In tournament mode there are only the numbers. The list shows the pack you are drafting, best first, the suggested card in yellow.
+1.5 points). The suggestion also counts how early the card is usually taken and removal and, from pack 2, your colours and the creatures you need, so it is
+not always the highest number. In tournament mode there are only the numbers. The list shows the pack you are drafting, best first, the suggested card in yellow.
 When a pack comes back it also shows the cards gone from it (orange) and the one you took (blue). While you wait for the next pack, the last one stays in the list. Gear menu > Check setup says why the numbers are hidden, if they are.
 Numbers stay on the cards and let every click through. While you point at a card, only the ones under
 Arena's enlarged card step aside; gear menu > Slim view > Keep the numbers over the enlarged card too leaves those as well. If Arena's window is not found, the list shows the pack instead.
@@ -100,6 +100,9 @@ Build 12: colours count in full from pick 20 of the draft (it was 28). Best of t
 earlier games stay listed (Slim menu > Best of three: keep the opponent's cards of earlier games). When the opponent's whole hand has been shown, the
 "Could have" panel says All cards revealed and guesses nothing.
 Under "Pool" a grey line says where the numbers of the set come from and how fresh they are; gear menu > "Where the numbers come from" explains them.
+Build 13: in pack 1 the suggestion goes by the card alone (no weight for your colours or for what the pool lacks). From pack 2 missing creatures, mostly
+cheap ones, weigh more the further you are behind, and combat tricks lose points while you have fewer than 14 creatures. Removal that first asks you to
+sacrifice, pay or discard counts as half an answer. Deck suggestion always shows the best other colour pair. These weights are judgement, not data.
 "More copies of a card count less" (gear menu, on at the start): the 2nd, 3rd and 4th copy of a card you already have lose some points, measured on 17Lands games (two copies in hand win less than twice one). Update data from 17Lands once to get the numbers per card.
 "points" = estimated win-rate points against the best build. Under one point, choose the deck you prefer.
 

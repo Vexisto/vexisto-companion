@@ -7,9 +7,20 @@ REMOVAL = re.compile(r"destroy target (\w+ )?(creature|nonland)|damage to (any t
 
 INTERACT = re.compile(r"return (up to one )?target (creature|nonland permanent)[^.]*to (its|their) owner's hand|counter target|stun counters? on|doesn't untap during"
                       r"|exile target [^.]*until|damage equal to (its|their) power to target", re.I)  # answers that are not removal: bounce, counterspells, stun, lock, exile until
+# A removal effect that happens only if you first give something up is an answer only some of the time: it counts as half, like INTERACT.
+CONDITIONAL = re.compile(r"may (sacrifice|pay|discard)[^.]*\.\s*(when|if) you do[^.]*\.", re.I)
+TRICK = re.compile(r"target (artifact or )?creature you control (gets \+|gains (hexproof|indestructible))|\+1/\+1 counter on target creature you control|target creature gets \+", re.I)
 NEEDS = True  # gear menu: the pick looks at how many creatures and how much interaction your colours already hold
 SPLASH = True  # gear menu: a splash card is weighed by how often its colour would be there
 PIECES = True  # gear menu: a card that makes a Planet or another piece giving any colour counts as half a source
+
+def removes(text):
+    """Unconditional removal."""
+    return bool(REMOVAL.search(CONDITIONAL.sub("", text)))
+
+def trick(types, text):
+    """A combat trick: an instant that only helps if you already have a creature."""
+    return "4" in types and not removes(text) and bool(TRICK.search(text))  # "4" = instant in Arena's card types
 
 def symbols(cost):
     """'o2oBo(U/R)' -> (mana value, [set of colours per coloured symbol])."""
@@ -140,10 +151,11 @@ def splash_loss(card, pool, lead):
     waiting = sum(c["name"] != card["name"] and c["kind"] != "Land" and not castable(c, lead) and castable(c, lead + color) for c in pool)
     return (1 - share) * max(card["worth"] - STUCK, 0.0) + 0.75 + max(0, waiting - 1), sources
 
-def rank(pack, pool, pick_no, taken):
-    """[(points, index in pack, reasons)], best first. Value first; colours count more and more, in full from pick 20 of the draft."""
+def rank(pack, pool, pick_no, taken, pack_no=0):
+    """[(points, index in pack, reasons)], best first. Pack 1 goes by the card alone; from pack 2 colours and what the pool lacks count."""
     weight, lead = color_weights(pool), lead_pair(pool)
-    commit = max(0.0, min(1.0, (taken - 3) / 17))  # was 25: a card of a colour you hardly have was still suggested halfway through pack 2
+    opening = pack_no == 1 or not pack_no and taken < 14  # first pack: no weight for your colours or for what the pool lacks
+    commit = 0.0 if opening else max(0.0, min(1.0, (taken - 3) / 17))  # was 25: a card of a colour you hardly have was still suggested halfway through pack 2
     creatures = sum(c["kind"] == "Creature" for c in pool)
     cheap = sum(c["kind"] == "Creature" and c["value"] <= 2 for c in pool)
     mine = [c for c in pool if c["kind"] != "Land" and castable(c, lead)] if len(lead) == 2 else []
@@ -185,20 +197,24 @@ def rank(pack, pool, pick_no, taken):
         if card["removal"]:
             score += 0.7  # small: the win rate already contains most of it
             why.append("removal")
-        if NEEDS and mine and taken >= 12 and (not off or splash):
+        if NEEDS and not opening and mine and (not off or splash):
             if answer(card) and answers < 5:
                 score += commit * answer(card) * min(2.0, 0.5 * (5 - answers))
                 why.append(f"only {number(answers)} answers in {lead}")
             if card["kind"] == "Creature" and bodies >= 15:
                 score -= commit * min(3.0, 0.6 * (bodies - 14))
                 why.append(f"{bodies} creatures already")
-        if card["kind"] == "Creature" and taken >= 10:
-            if card["value"] <= 2 and cheap < taken / 8:
-                score += commit
+        if NEEDS and not opening:  # the further behind the pace of a usual deck (about 15 creatures, 6 of them cheap), the more it counts
+            short, early = taken * 0.45 - creatures, taken / 7 - cheap
+            if card["kind"] == "Creature" and card["value"] <= 2 and early > 0:
+                score += commit * min(1.5, 0.5 * early + 0.5)
                 why.append("you need early creatures")
-            elif creatures < taken * 0.45:
-                score += commit
+            elif card["kind"] == "Creature" and short > 0:
+                score += commit * min(2.0, 0.5 * short + 0.5)
                 why.append("you need creatures")
+            if card.get("trick") and creatures < 14:
+                score -= commit * min(4.0, 0.8 * (14 - creatures))
+                why.append(f"trick, only {creatures} creatures")
         if card["pod"] is not None and pick_no:
             if card["pod"] >= pick_no + 8:
                 score -= 0.8
@@ -209,9 +225,9 @@ def rank(pack, pool, pick_no, taken):
         ranked.append((score, i, why))
     return sorted(ranked, key=lambda r: r[0], reverse=True)
 
-def suggest(pack, pool, pick_no, taken):
+def suggest(pack, pool, pick_no, taken, pack_no=0):
     """Return (index in pack, list of reasons)."""
-    ranked = rank(pack, pool, pick_no, taken)
+    ranked = rank(pack, pool, pick_no, taken, pack_no)
     if not ranked:
         return None, []
     score, best, why = ranked[0]
@@ -357,7 +373,7 @@ def make_build(pool, pair, splash, extra, table, push=0.0, guide=None, second=""
             "sources": sources, "known": known, "guide": guide or {}, "score": SEEN * total + 0.5 * cost + (push if splash else 0.0)}  # win-rate points; half of what 17Lands sees splash decks lose
 
 def builds(pool, push=0.0, measured=None):
-    """Up to three decks worth comparing: the best, the best of the other kind (with or without a splash), the best in other colours."""
+    """Up to three decks worth comparing: the best, the best of the other kind (with or without a splash), the best in another colour pair."""
     codes = [c.get("set") for c in pool if c.get("set")]
     code = max(sorted(set(codes)), key=codes.count) if codes else ""
     guide = (measured or {}).get(code, {})
@@ -414,6 +430,9 @@ def builds(pool, push=0.0, measured=None):
         return []
     first = made[0]
     out = [first] + [b for b in made if b["name"] == first["name"] and bool(b["splash"]) != bool(first["splash"])][:1]
+    other = next((b for b in made if len(b["name"]) == 2 and b["name"] != first["name"]), None)  # one colour of the best deck plus a splash is not another pair
+    if other:
+        out.append(other)
     kinds = {(b["name"], bool(b["splash"]), bool(b["second"])) for b in out}
     for b in made:  # then the best of every other kind (two splash colours are a kind too), so that three decks can be compared
         if len(out) < 3 and (b["name"], bool(b["splash"]), bool(b["second"])) not in kinds:

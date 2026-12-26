@@ -313,7 +313,7 @@ class Cards:
             self.details[grp] = {"name": name, "worth": advisor.worth(gih, pick, 1.0 if self.kind(grp) == "Land" else trust, self.line), "kind": self.kind(grp), "value": value, "pips": pips,
                                  "types": set(types.split(",")),
                                  "gih": num(d.get("gih_wr")), "pod": num(d.get("pod_pick") or d.get("l17_pick")),
-                                 "removal": self.kind(grp) != "Land" and bool(advisor.REMOVAL.search(text)),
+                                 "removal": self.kind(grp) != "Land" and advisor.removes(text), "trick": advisor.trick(set(types.split(",")), text),
                                  "interact": self.kind(grp) != "Land" and bool(advisor.REMOVAL.search(text) or advisor.INTERACT.search(text)), "piece": advisor.piece(text), "worlds": "differently named lands" in text,
                                  "basic": name in advisor.NAMES.values(), "fix": advisor.fixing(text),
                                  "set": code, "key": front(name),
@@ -1741,7 +1741,7 @@ class App:
             rows.sort(key=lambda r: (r[key] is None, -(r[key] or 0) if key == "gih" else (r[key] or 0)))
         if not off and rows and not self.advised:  # always marked, like on Arena's cards
             event = self.log.history.get(self.chosen or self.log.draft_id, {}).get("event") or self.log.event
-            ranked = advisor.rank([self.cards.info(g) for g in pack], [self.cards.info(g) for g in pool], pick_no, len(pool))
+            ranked = advisor.rank([self.cards.info(g) for g in pack], [self.cards.info(g) for g in pool], pick_no, len(pool), pack_no)
             self.advised = tuple(pack[i] for _, i, _ in ranked[:2 if event.startswith("PickTwo") else 1])
         self.tree.delete(*self.tree.get_children())
         for r in rows:
@@ -1872,7 +1872,7 @@ class App:
         rows, gone, first, lead, pack_no, pick_no, pool, off = self.slim_news
         event = self.log.history.get(self.chosen or self.log.draft_id, {}).get("event") or self.log.event
         rows = sorted(rows, key=lambda r: self.cards.order(r["grp"]))
-        ranked = [] if off else advisor.rank([self.cards.info(r["grp"]) for r in rows], [self.cards.info(g) for g in pool], pick_no, len(pool))
+        ranked = [] if off else advisor.rank([self.cards.info(r["grp"]) for r in rows], [self.cards.info(g) for g in pool], pick_no, len(pool), pack_no)
         score = {i: value for value, i, _ in ranked}
         self.slim_why = ", ".join(w for w in ranked[0][2] if not w.startswith(("GIH", "no GIH", "usually pick"))) if ranked and self.why_on.get() else ""
         best = sorted(score, key=score.get, reverse=True)
@@ -2317,11 +2317,11 @@ class App:
     def advise(self):
         if self.blocked():
             return
-        pack, _, pick_no, pool, _ = self.view()
+        pack, pack_no, pick_no, pool, _ = self.view()
         record = self.log.history.get(self.chosen or self.log.draft_id, {})
         left, known, lines = list(pack), [self.cards.info(g) for g in pool], []
         for _ in range(2 if (record.get("event") or self.log.event).startswith("PickTwo") else 1):
-            index, why = advisor.suggest([self.cards.info(g) for g in left], known, pick_no, len(known))
+            index, why = advisor.suggest([self.cards.info(g) for g in left], known, pick_no, len(known), pack_no)
             if index is None:
                 break
             grp = left.pop(index)
